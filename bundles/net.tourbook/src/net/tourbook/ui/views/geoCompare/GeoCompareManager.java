@@ -317,7 +317,7 @@ public class GeoCompareManager {
                      + " tour %-20s" //            //$NON-NLS-1$
                      // + "   exec %5d"
 
-                     + "   diff %12d" //           //$NON-NLS-1$
+                     + "   diff %12f" //           //$NON-NLS-1$
                      + "   # %5d / %5d" //         //$NON-NLS-1$
 
                      + "   cmp %7.0f" //           //$NON-NLS-1$
@@ -328,7 +328,7 @@ public class GeoCompareManager {
                      + "   ld %10.4f" //           //$NON-NLS-1$
                      + "   cnvrt %10.4f", //       //$NON-NLS-1$
 
-               Thread.currentThread().getId(),
+               Thread.currentThread().threadId(),
                geoComparedTour.tourId,
                //                     loaderItem.executorId,
 
