@@ -213,6 +213,12 @@ public class DialogCompactH2Database extends Dialog {
          // keep height
          dialogSize.x = defaultSize.x;
 
+         // force min height, during debugging the height was sometimes 0
+         final int minHeight = 300;
+         if (dialogSize.y < minHeight) {
+            dialogSize.y = minHeight;
+         }
+
          _dialogShell.setSize(dialogSize);
       });
 

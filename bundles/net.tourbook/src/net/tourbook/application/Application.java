@@ -23,7 +23,10 @@ import java.io.StringReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import net.tourbook.Messages;
 import net.tourbook.common.UI;
@@ -32,6 +35,7 @@ import net.tourbook.common.util.Util;
 import net.tourbook.database.H2CompactDatabase;
 import net.tourbook.database.H2ConsistencyCheck;
 import net.tourbook.database.MigrateDerbyToH2;
+import net.tourbook.database.TourDatabase;
 import net.tourbook.preferences.ITourbookPreferences;
 import net.tourbook.preferences.PrefPageGeneral_System;
 
@@ -41,7 +45,14 @@ import org.eclipse.jface.dialogs.IDialogSettings;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.preference.IPersistentPreferenceStore;
 import org.eclipse.jface.preference.IPreferenceStore;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.ProgressBar;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.PlatformUI;
@@ -87,6 +98,8 @@ public class Application implements IApplication {
                "A 2nd instance of MyTourbook is NOT checked"); //$NON-NLS-1$
       }
    }
+
+   private volatile boolean _isAppShuttingDown = false;
 
    private static void setSystemProperties() {
 
@@ -152,6 +165,115 @@ public class Application implements IApplication {
       }
    }
 
+   private void shutdownDatabaseWithUI() {
+
+      if (TourDatabase.isExternalDatabase()) {
+         return;
+      }
+
+      final Display display = UI.display;
+
+      if (display == null || display.isDisposed()) {
+         TourDatabase.closeDatabase();
+         return;
+      }
+
+      final long startTime = System.nanoTime();
+
+      final AtomicBoolean isDone = new AtomicBoolean(false);
+
+      final AtomicReference<Shell> statusShell = new AtomicReference<>();
+      final AtomicReference<Label> statusLabel = new AtomicReference<>();
+      final AtomicReference<Runnable> elapsedUpdater = new AtomicReference<>();
+
+      // Periodic updater that refreshes the elapsed seconds every 1000 ms
+      elapsedUpdater.set(() -> {
+
+         if (isDone.get() || display.isDisposed()) {
+            return;
+         }
+
+         final Label label = statusLabel.get();
+         if (label != null && !label.isDisposed()) {
+            final long elapsedSeconds = (System.nanoTime() - startTime) / 1_000_000_000L;
+            label.setText(Messages.App_Info_ShuttingDownH2Database.formatted(elapsedSeconds));
+         }
+
+         // Reschedule every 1 second until H2 finishes
+         display.timerExec(1000, elapsedUpdater.get());
+      });
+
+      // 1. Only show the UI popup if H2 takes longer than 500 ms
+      display.timerExec(500, () -> {
+
+         if (isDone.get() || display.isDisposed()) {
+            return;
+         }
+
+         final Shell shell = new Shell(display, SWT.ON_TOP | SWT.TITLE);
+         shell.setText(Messages.App_Title);
+
+         final GridLayout layout = new GridLayout(1, false);
+         layout.marginWidth = 15;
+         layout.marginHeight = 12;
+         layout.verticalSpacing = 8;
+         shell.setLayout(layout);
+
+         final Label label = new Label(shell, SWT.NONE);
+         label.setText(Messages.App_Info_ShuttingDownH2Database.formatted(0));
+         label.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+         final ProgressBar progressBar = new ProgressBar(shell, SWT.INDETERMINATE);
+         final GridData gd = new GridData(SWT.FILL, SWT.CENTER, true, false);
+         gd.widthHint = 320;
+         progressBar.setLayoutData(gd);
+
+         shell.pack();
+
+         // Center on primary monitor
+         final Rectangle screenBounds = display.getPrimaryMonitor().getBounds();
+         final Point shellSize = shell.getSize();
+         shell.setLocation(
+               screenBounds.x + (screenBounds.width - shellSize.x) / 2,
+               screenBounds.y + (screenBounds.height - shellSize.y) / 2);
+
+         shell.open();
+
+         statusShell.set(shell);
+         statusLabel.set(label);
+
+         // Start the 1-second counter updates
+         elapsedUpdater.get().run();
+      });
+
+      // 2. Run the synchronous H2 shutdown on a background thread
+      final Thread shutdownThread = new Thread(() -> {
+         try {
+            TourDatabase.closeDatabase();
+         } finally {
+            isDone.set(true);
+            if (!display.isDisposed()) {
+               display.wake();
+            }
+         }
+      }, "H2-Shutdown-UI-Waiter"); //$NON-NLS-1$
+
+      shutdownThread.start();
+
+      // 3. Keep the SWT UI responsive until H2 finishes
+      while (!isDone.get() && !display.isDisposed()) {
+         if (!display.readAndDispatch()) {
+            display.sleep();
+         }
+      }
+
+      // 4. Close the popup shell once H2 is completely done
+      final Shell shell = statusShell.get();
+      if (shell != null && !shell.isDisposed()) {
+         shell.dispose();
+      }
+   }
+
    @Override
    public Object start(final IApplicationContext context) throws Exception {
 
@@ -171,7 +293,7 @@ public class Application implements IApplication {
             final Shell shell = new Shell(UI.display);
             {
                MessageDialog.openInformation(shell,
-                     "MyTourbook", //$NON-NLS-1$
+                     Messages.App_Title,
                      Messages.App_Info_AnotherInstanceOfMyTourbookIsRunning);
             }
             shell.dispose();
@@ -227,13 +349,25 @@ public class Application implements IApplication {
          H2ConsistencyCheck.checkH2Consistency();
       }
 
-      // Normal Eclipse RCP startup sequence
-      final int returnCode = PlatformUI.createAndRunWorkbench(UI.display, new ApplicationWorkbenchAdvisor());
+      try {
 
-      if (returnCode == PlatformUI.RETURN_RESTART) {
-         return IApplication.EXIT_RESTART;
-      } else {
+         // Normal Eclipse RCP startup sequence
+         final int returnCode = PlatformUI.createAndRunWorkbench(UI.display, new ApplicationWorkbenchAdvisor());
+
+         if (returnCode == PlatformUI.RETURN_RESTART) {
+            return IApplication.EXIT_RESTART;
+         }
+
          return IApplication.EXIT_OK;
+
+      } finally {
+
+         // 1. Close H2 (shows popup automatically if > 500 ms) while ServerSocket still blocks
+         shutdownDatabaseWithUI();
+
+         // 2. Now that tourbook.mv.db is flushed and tourbook.lock.db is deleted,
+         //    it is safe to close the 2nd-instance ServerSocket.
+         stopServerSocket();
       }
    }
 
@@ -243,7 +377,7 @@ public class Application implements IApplication {
 
       final Thread listenerThread = new Thread(() -> {
 
-         while (_serverSocket != null && !_serverSocket.isClosed()) {
+         while (!_isAppShuttingDown && _serverSocket != null && !_serverSocket.isClosed()) {
 
             try ( /*
                    * Listens for a connection to be made to this socket and accepts it. The method
@@ -296,7 +430,16 @@ public class Application implements IApplication {
                   }
                }
 
-            } catch (final Exception e) {
+            } catch (final SocketException e) {
+
+               if (_isAppShuttingDown || _serverSocket == null || _serverSocket.isClosed()) {
+                  // Expected when stopServerSocket() closes the socket during shutdown
+                  break;
+               }
+
+               StatusUtil.log(e);
+
+            } catch (final IOException e) {
 
                // Loop ends if socket closes during shutdown
 
@@ -312,8 +455,6 @@ public class Application implements IApplication {
 
    @Override
    public void stop() {
-
-      stopServerSocket();
 
       if (PlatformUI.isWorkbenchRunning() == false) {
          return;
@@ -335,6 +476,8 @@ public class Application implements IApplication {
    }
 
    private void stopServerSocket() {
+
+      _isAppShuttingDown = true;
 
       if (_serverSocket != null && !_serverSocket.isClosed()) {
 

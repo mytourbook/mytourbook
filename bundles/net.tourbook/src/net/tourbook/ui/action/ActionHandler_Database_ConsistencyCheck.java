@@ -20,6 +20,7 @@ import java.io.IOException;
 import net.tourbook.Messages;
 import net.tourbook.application.TourbookPlugin;
 import net.tourbook.common.util.StatusUtil;
+import net.tourbook.database.TourDatabase;
 import net.tourbook.preferences.ITourbookPreferences;
 import net.tourbook.tour.TourManager;
 
@@ -44,7 +45,7 @@ public class ActionHandler_Database_ConsistencyCheck extends AbstractHandler {
          return null;
       }
 
-      if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL)) {
+      if (TourDatabase.isExternalDatabase()) {
 
          // an external db is not supported
 

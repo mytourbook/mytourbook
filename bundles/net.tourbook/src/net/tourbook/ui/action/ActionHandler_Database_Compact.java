@@ -16,21 +16,17 @@
 package net.tourbook.ui.action;
 
 import net.tourbook.Messages;
-import net.tourbook.application.TourbookPlugin;
 import net.tourbook.database.DialogCompactH2Database;
-import net.tourbook.preferences.ITourbookPreferences;
+import net.tourbook.database.TourDatabase;
 import net.tourbook.tour.TourManager;
 
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.commands.ExecutionException;
 import org.eclipse.jface.dialogs.MessageDialog;
-import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.swt.widgets.Display;
 
 public class ActionHandler_Database_Compact extends AbstractHandler {
-
-   private static final IPreferenceStore _prefStore = TourbookPlugin.getPrefStore();
 
    @Override
    public Object execute(final ExecutionEvent event) throws ExecutionException {
@@ -39,7 +35,7 @@ public class ActionHandler_Database_Compact extends AbstractHandler {
          return null;
       }
 
-      if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL)) {
+      if (TourDatabase.isExternalDatabase()) {
 
          // an external db is not supported
 

@@ -372,10 +372,11 @@ public class TourDatabase {
 
    private static final IPreferenceStore        _prefStore                  = TourbookPlugin.getPrefStore();
 
+   private static boolean                       _isExternalDatabase;
+
    /** H2 jdbc jar driver */
    static final String                          H2_DRIVER                   = "org.h2.Driver";                                    //$NON-NLS-1$
    static final String                          H2_JDBC_CONNECTION_PROTOCOL = "jdbc:h2:";                                         //$NON-NLS-1$
-   private static final String                  H2_EJB_HIBERNATE_DIALECT    = "org.hibernate.dialect.H2Dialect";                  //$NON-NLS-1$
 
    /** SQL tour database name */
    static final String                          SQL_TOUR_DB_NAME            = "tourbook";                                         //$NON-NLS-1$
@@ -407,6 +408,8 @@ public class TourDatabase {
    private static ArrayBlockingQueue<Long>      _dbUpdateQueue              = new ArrayBlockingQueue<>(Util.NUMBER_OF_PROCESSORS);
 
    static {
+
+      _isExternalDatabase = _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL);
 
       final String instanceLocation = Platform.getInstanceLocation().getURL().getPath();
 
@@ -929,9 +932,7 @@ public class TourDatabase {
 
    private TourDatabase() {
 
-      final boolean isExternalDatabase = _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL);
-
-      if (isExternalDatabase) {
+      if (_isExternalDatabase) {
 
 // SET_FORMATTING_OFF
 
@@ -1075,6 +1076,30 @@ public class TourDatabase {
       }
 
       TourTypeImage.setTourTypeImagesDirty();
+   }
+
+   public static void closeDatabase() {
+
+      if (_emFactory != null && _emFactory.isOpen()) {
+
+         // double check external db
+         if (_isExternalDatabase == false) {
+
+            // Force H2 to flush MVStore and remove tourbook.lock.db NOW
+            // instead of deferring to H2's OnExitDatabaseCloser JVM shutdown hook
+            try (Connection conn = getInstance().getConnection();
+                  Statement stmt = conn.createStatement()) {
+
+               stmt.execute("SHUTDOWN"); //$NON-NLS-1$
+
+            } catch (final SQLException e) {
+               // Ignore if H2 is already closed
+            }
+         }
+
+         _emFactory.close();
+         _emFactory = null;
+      }
    }
 
    /**
@@ -2810,6 +2835,10 @@ public class TourDatabase {
       return false;
    }
 
+   public static boolean isExternalDatabase() {
+      return _isExternalDatabase;
+   }
+
    /**
     * Checks if a field exceeds the max length
     *
@@ -4141,6 +4170,10 @@ public class TourDatabase {
 
       // replace tour type in the tour
       tourData.setTourType(appliedType);
+   }
+
+   public static void setIsExternalDatabase(final boolean isExternalDatabase) {
+      _isExternalDatabase = isExternalDatabase;
    }
 
    public static void showTourSaveError(final TourData tourData) {

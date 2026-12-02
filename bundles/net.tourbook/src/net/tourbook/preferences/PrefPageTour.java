@@ -19,6 +19,7 @@ import net.tourbook.Messages;
 import net.tourbook.application.TourbookPlugin;
 import net.tourbook.common.UI;
 import net.tourbook.database.ExternalDatabase;
+import net.tourbook.database.TourDatabase;
 import net.tourbook.tour.TourLogManager;
 import net.tourbook.tour.TourLogManager.AutoOpenEvent;
 import net.tourbook.tour.TourManager;
@@ -497,10 +498,12 @@ public class PrefPageTour extends PreferencePage implements IWorkbenchPreference
 
       // it happend 2 times, that this value was true but the UI was not modified :-?
       System.err.println(UI.timeStamp() + " PrefPageTour.saveState() isExternalDb=" + isExternalDb); //$NON-NLS-1$
+// TODO remove SYSTEM.OUT.PRINTLN
 
       // ensure external is not selected
       isExternalDb = false;
-// TODO remove SYSTEM.OUT.PRINTLN
+
+      TourDatabase.setIsExternalDatabase(isExternalDb);
 
 // SET_FORMATTING_OFF
 
