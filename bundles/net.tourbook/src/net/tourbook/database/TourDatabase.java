@@ -2588,7 +2588,13 @@ public class TourDatabase {
          final TourData tourData = em.find(TourData.class, tourId);
 
          return tourData;
+
+      } catch (final Exception e) {
+
+         StatusUtil.log(e);
       }
+
+      return null;
    }
 
    public static TourLocation getTourLocation(final double latitude, final double longitude, final int zoomlevel) {
