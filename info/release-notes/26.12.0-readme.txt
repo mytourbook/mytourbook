@@ -1,19 +1,20 @@
-26.12.0                                                 ?. December 2026
+26.12                                                 ?. December 2026
 
 All
 ===
 
-See milestone 26.? https://github.com/mytourbook/mytourbook/milestone/29?closed=1
+See milestone 26.12 https://github.com/mytourbook/mytourbook/milestone/33?closed=1
 
 
 New
 ===
 
 * H2 Tour Database
-  - This is a very special version of MyTourbook.
-    The tour database will be migrated automatically from Derby to H2 when starting this version.
-    MyToubook 26.12 is the only version that can migrate the tour database. Later versions will no longer support reading the old Derby tour database. 
-    Read the migration document and its requirements, before starting 26.12
+  - This is a special release of MyTourbook with no new features - it solely introduces a new database engine
+    https://github.com/mytourbook/mytourbook/issues/1781
+  - The tour database will automatically migrate from Derby to H2 when starting this version for the first time
+  - MyTourbook 26.12 is the only version that can migrate the Derby database. Later versions will no longer support reading Derby databases
+  - More details and migration requirements are described in the migration document
   - Updated tools
     - Check database consistency
     - Compact database
