@@ -3982,6 +3982,26 @@ public class UI {
    }
 
    /**
+    * Log and display the exception
+    *
+    * @param ex
+    */
+   public static void showException(final Exception ex) {
+
+      Display.getDefault().asyncExec(() -> {
+
+         // log also the stacktrace
+         StatusUtil.showStatus(ex);
+
+         final String stackTrace = Util.getStackTrace(ex);
+
+         MessageDialog.openError(Display.getDefault().getActiveShell(),
+               "Error", //$NON-NLS-1$
+               stackTrace);
+      });
+   }
+
+   /**
     * Set control visible or hidden
     *
     * @param control
@@ -4054,19 +4074,27 @@ public class UI {
 
    public static void showSQLException(final SQLException ex) {
 
+      showSQLException(ex, null);
+   }
+
+   public static void showSQLException(final SQLException sqlException, final String info) {
+
       Display.getDefault().asyncExec(() -> {
 
-         SQLException e = ex;
+         SQLException e = sqlException;
 
          while (e != null) {
 
-            final String sqlExceptionText = Util.getSQLExceptionText(e);
+            final String infoText = info == null
+                  ? UI.EMPTY_STRING
+                  : UI.NEW_LINE1 + info;
+
+            final String sqlExceptionText = Util.getSQLExceptionText(e) + infoText;
 
             // log also the stacktrace
             StatusUtil.logError(sqlExceptionText + Util.getStackTrace(e));
 
-            MessageDialog.openError(
-                  Display.getDefault().getActiveShell(),
+            MessageDialog.openError(Display.getDefault().getActiveShell(),
                   "SQL Error", //$NON-NLS-1$
                   sqlExceptionText);
 

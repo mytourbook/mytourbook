@@ -529,6 +529,10 @@ public class TourDatabase {
 
    private boolean                               _isChecked_DbCreated;
 
+   private boolean                               _isMariaDbOrMySql;
+   private boolean                               _isPostgres;
+   private boolean                               _isSqlServer;
+
    /**
     * SQL utilities.
     */
@@ -804,6 +808,9 @@ public class TourDatabase {
          }
 
 //       SUBJECT CHAR(64) NOT NULL CONSTRAINT OUT_TRAY_PK PRIMARY KEY,
+
+// From:    TourID BIGINT NOT NULL  CONSTRAINT TourID_pk PRIMARY KEY,
+// To:      CONSTRAINT TourID_pk PRIMARY KEY (TourID)
 
          return "   " //                                                //$NON-NLS-1$
 
@@ -4958,8 +4965,6 @@ public class TourDatabase {
        */
       exec(stmt, "CREATE TABLE " + TABLE_TOUR_DATA + "   (                             " + NL //$NON-NLS-1$ //$NON-NLS-2$
       //
-            + SQL.createField_EntityId(ENTITY_ID_TOUR, false)
-
             + "   StartYear                              SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
             + "   StartMonth                             SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
             + "   StartDay                               SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
@@ -5333,6 +5338,8 @@ public class TourDatabase {
             + "   nutrition_TotalCarbohydrates           FLOAT DEFAULT 0,            " + NL //$NON-NLS-1$
 
             // version 63 end
+
+            + SQL.createField_EntityId(ENTITY_ID_TOUR, false)
 
             // version 5 start
             /**
@@ -6126,8 +6133,11 @@ public class TourDatabase {
    public Connection getConnection() throws SQLException {
 
       if (sqlStartup_10_IsSqlServerUpAndRunning()) {
+
          return getConnection_NotPooled();
+
       } else {
+
          return null;
       }
    }
@@ -6142,7 +6152,11 @@ public class TourDatabase {
     */
    private Connection getConnection_NotPooled() throws SQLException {
 
-      return DriverManager.getConnection(SQL_DB_TOUR_DB_URL, SQL_DB_USERNAME, SQL_DB_PASSWORD);
+      try {
+
+         return DriverManager.getConnection(SQL_DB_TOUR_DB_URL, SQL_DB_USERNAME, SQL_DB_PASSWORD);
+
+      } finally {}
    }
 
    /**
@@ -6154,7 +6168,7 @@ public class TourDatabase {
     * @throws SQLException
     */
    @SuppressWarnings("unused")
-   private Connection getConnection_Pooled() throws SQLException {
+   private Connection getConnection_Pooled_DISABLED() throws SQLException {
 
       return null;
 
@@ -6240,29 +6254,36 @@ public class TourDatabase {
 
          // ensure db is valid BEFORE entity manager is initialized which can shutdown the database
          if (sqlStartup_10_IsSqlServerUpAndRunning() == false) {
+
             return null;
          }
       }
 
       if (_emFactory == null) {
+
          try {
             throw new Exception("Cannot get EntityManagerFactory"); //$NON-NLS-1$
          } catch (final Exception e) {
             StatusUtil.log(e);
          }
+
          return null;
+
       } else {
+
          return _emFactory.createEntityManager();
       }
    }
 
+   /**
+    * Create hibernate configuration for the current sql db
+    *
+    * @return
+    */
    public HibernatePersistenceConfiguration getHibernateConfiguration() {
 
-      if (_instance == null) {
-
-         // ensure that sql constants are filled
-         TourDatabase.getInstance();
-      }
+      // ensure that sql constants are filled
+      TourDatabase.getInstance();
 
       final HibernatePersistenceConfiguration cfg = new HibernatePersistenceConfiguration("tourbook"); //$NON-NLS-1$
 
@@ -6311,13 +6332,39 @@ public class TourDatabase {
       return cfg;
    }
 
+   /**
+    * Detects the connected SQL engine once before creating or upgrading tables.
+    * Call this at the start of sqlStartup_40_CheckTable(conn) or
+    * sqlStartup_42_CreateAllTables(conn).
+    */
+   private void initDatabaseDialect(final Connection conn) throws SQLException {
+
+      final String productName = conn.getMetaData().getDatabaseProductName().toLowerCase();
+
+      _isMariaDbOrMySql = productName.contains("mariadb") || productName.contains("mysql");
+      _isSqlServer = productName.contains("microsoft sql server");
+      _isPostgres = productName.contains("postgresql");
+
+      if (_isMariaDbOrMySql) {
+
+         // Ensures MariaDB/MySQL allows ID 0 when a table starts its sequence at 0
+         try (Statement stmt = conn.createStatement()) {
+            stmt.execute("SET SESSION sql_mode = CONCAT(@@sql_mode, ',NO_AUTO_VALUE_ON_ZERO')");
+         }
+      }
+   }
+
    public void removePropertyListener(final IPropertyListener listener) {
       _propertyListeners.remove(listener);
    }
 
+   /**
+    * Set em factory from JUnit test and test connection
+    *
+    * @param emFactory
+    */
    public void setEntityManagerFactory(final EntityManagerFactory emFactory) {
 
-      // set em factory from JUnit test
       _emFactory = emFactory;
 
       sqlStartup_10_IsSqlServerUpAndRunning();
@@ -6352,108 +6399,102 @@ public class TourDatabase {
       // check if the driver can be loaded
       try {
 
-         Class.forName(SQL_DB_DRIVER_CLASS);
+         if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL)) {
+
+            if (ExternalDatabase.testConnection() == false) {
+
+               final DialogExternalSqlConfiguration sqlConfigDialog = new DialogExternalSqlConfiguration();
+
+               if (sqlConfigDialog.open() == Window.CANCEL) {
+
+                  return false;
+               }
+            }
+
+         } else {
+
+            Class.forName(SQL_DB_DRIVER_CLASS);
+         }
 
       } catch (final ClassNotFoundException e) {
 
          StatusUtil.showStatus(e.getMessage(), e);
+
          return false;
       }
 
-      final boolean[] returnState = { false };
-
       try {
 
-         final Runnable runnable = () -> {
+         final SplashManager splashManager = SplashManager.getInstance();
 
-            final SplashManager splashManager = SplashManager.getInstance();
+         splashManager.setMessage(Messages.App_SplashMessage_StartingDatabase);
 
-            splashManager.setMessage(Messages.App_SplashMessage_StartingDatabase);
-            try {
+         sqlStartup_30_Check_DbIsCreated();
+         sqlStartup_40_CheckTable(splashManager);
 
-               sqlStartup_30_Check_DbIsCreated();
+         if (sqlStartup_50_IsDesignVersionValid(splashManager) == false) {
 
-            } catch (final Throwable e) {
+            return false;
+         }
 
-               StatusUtil.log(e);
-               return;
+         sqlStartup_60_SetupEntityManager(splashManager);
+
+         _isDbInDataUpdate = true;
+         {
+            if (sqlStartup_70_IsDataVersionValid(splashManager) == false) {
+
+               return false;
             }
+         }
+         _isDbInDataUpdate = false;
 
-            sqlStartup_40_CheckTable(splashManager);
+         if (!_isSilentDatabaseUpdate &&
+               _dbDesignVersion_Old != _dbDesignVersion_New) {
 
-            if (sqlStartup_50_IsDesignVersionValid(splashManager) == false) {
-               return;
-            }
+            // display info for the successful update
 
-            sqlStartup_60_SetupEntityManager(splashManager);
+            MessageDialog.openInformation(
+                  splashManager.getShell(),
+                  Messages.tour_database_version_info_title,
+                  NLS.bind(Messages.Tour_Database_UpdateInfo, _dbDesignVersion_Old, _dbDesignVersion_New));
+         }
 
-            _isDbInDataUpdate = true;
-            {
-               if (sqlStartup_70_IsDataVersionValid(splashManager) == false) {
-                  return;
-               }
-            }
-            _isDbInDataUpdate = false;
+         splashManager.setMessage(Messages.App_SplashMessage_Finalize);
 
-            if (!_isSilentDatabaseUpdate &&
-                  _dbDesignVersion_Old != _dbDesignVersion_New) {
+         _isDbInitialized = true;
 
-               // display info for the successful update
+      } catch (final Exception e) {
 
-               MessageDialog.openInformation(
-                     splashManager.getShell(),
-                     Messages.tour_database_version_info_title,
-                     NLS.bind(Messages.Tour_Database_UpdateInfo, _dbDesignVersion_Old, _dbDesignVersion_New));
-            }
-
-            splashManager.setMessage(Messages.App_SplashMessage_Finalize);
-
-            returnState[0] = true;
-         };
-
-         runnable.run();
-
-      } finally {
-         _isDbInitialized = returnState[0];
+         MessageDialog.openError(Display.getDefault().getActiveShell(),
+               "MyTourbook Server Startup Error", //$NON-NLS-1$
+               Util.getStackTrace(e));
       }
 
-      return returnState[0];
+      return _isDbInitialized;
    }
 
-   private void sqlStartup_30_Check_DbIsCreated() {
+   private void sqlStartup_30_Check_DbIsCreated() throws SQLException {
 
       if (_isChecked_DbCreated) {
          return;
       }
 
-      // ensure driver is loaded
-      try {
-         Class.forName(SQL_DB_DRIVER_CLASS);
-      } catch (final ClassNotFoundException e) {
-         StatusUtil.showStatus(e);
-      }
-
       /*
-       * Get a connection, this also creates the database when not yet available
+       * Get a connection, this also creates only the internal H2 database when not yet available
        */
-      try (Connection conn = getConnection_NotPooled()) {
+      try (Connection conn = getConnection_NotPooled()) {}
 
-      } catch (final SQLException e) {
-
-         UI.showSQLException(e);
-
-      } finally {
-
-         _isChecked_DbCreated = true;
-      }
+      _isChecked_DbCreated = true;
    }
 
    /**
     * Check if the table in the database exist
     *
     * @param splashManager
+    *
+    * @throws SQLException
     */
-   private void sqlStartup_40_CheckTable(final SplashManager splashManager) {
+   private void sqlStartup_40_CheckTable(final SplashManager splashManager) throws SQLException {
 
       if (_isTableChecked) {
          return;
@@ -6492,11 +6533,17 @@ public class TourDatabase {
             sqlStartup_42_CreateAllTables(stmt);
 
          } catch (final SQLException e) {
+
             UI.showSQLException(e);
+
+            throw e;
          }
 
       } catch (final SQLException e) {
+
          UI.showSQLException(e);
+
+         throw e;
       }
    }
 
@@ -6586,6 +6633,7 @@ public class TourDatabase {
       } catch (final SQLException e) {
 
          UI.showSQLException(e);
+
          PlatformUI.getWorkbench().close();
       }
 

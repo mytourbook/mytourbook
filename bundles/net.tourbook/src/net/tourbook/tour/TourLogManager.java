@@ -32,6 +32,7 @@ import net.tourbook.web.WEB;
 import org.eclipse.jface.dialogs.IDialogSettings;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.ui.internal.Workbench;
 
 public class TourLogManager {
 
@@ -86,7 +87,17 @@ public class TourLogManager {
       SELECTED_EVENTS
    }
 
+   @SuppressWarnings("restriction")
    private static void addLog(final TourLog tourLog) {
+
+      if (Workbench.getInstance() == null) {
+
+         // this can happen in the app startup when logging e.g. sql connection
+
+         System.out.print(TourLogView.createLogMessage_NoJs(tourLog, UI.EMPTY_STRING));
+
+         return;
+      }
 
       // update model
       _allTourLogs.add(tourLog);
@@ -194,9 +205,19 @@ public class TourLogManager {
       addLog(tourLog);
    }
 
+   @SuppressWarnings("restriction")
    public static void log_ERROR(final String message) {
 
       final TourLog tourLog = new TourLog(TourLogState.ERROR, message);
+
+      if (Workbench.getInstance() == null) {
+
+         // this can happen in the app startup when logging e.g. sql connection
+
+         System.out.print(TourLogView.createLogMessage_NoJs(tourLog, UI.EMPTY_STRING));
+
+         return;
+      }
 
       Display.getDefault().syncExec(() -> TourLogManager.showLogView(AutoOpenEvent.EXCEPTION));
 
@@ -208,11 +229,21 @@ public class TourLogManager {
       log_EXCEPTION_WithStacktrace(String.format("Could not read data file '%s'", importFilePath), e); //$NON-NLS-1$
    }
 
+   @SuppressWarnings("restriction")
    private static void log_EXCEPTION(final String message, final Exception e) {
 
       final String logMessage = WEB.convertHTML_LineBreaks(message);
 
       final TourLog tourLog = new TourLog(TourLogState.EXCEPTION, logMessage);
+
+      if (Workbench.getInstance() == null) {
+
+         // this can happen in the app startup when logging e.g. sql connection
+
+         System.out.print(TourLogView.createLogMessage_NoJs(tourLog, UI.EMPTY_STRING));
+
+         return;
+      }
 
       addLog(tourLog);
 

@@ -197,6 +197,53 @@ public class TourLogView extends ViewPart {
       }
    }
 
+   public static String createLogMessage_NoJs(final TourLog tourLog, final String stateNoBrowser) {
+
+      final String subIndent = tourLog.isSubLogItem
+            ? UI.SPACE3
+            : UI.EMPTY_STRING;
+
+      final String separator = "";//"\t"; //$NON-NLS-1$
+
+      final String logMessagePrefix = String.format(UI.EMPTY_STRING
+
+            + "%s" + separator //            time              //$NON-NLS-1$
+            + " [%-25s]" + separator //      thread name       //$NON-NLS-1$
+            + " %-5d" + separator //         log number        //$NON-NLS-1$
+            + " %-5s" + separator //         state icon        //$NON-NLS-1$
+            + " %s" + separator //           indent            //$NON-NLS-1$
+            ,
+
+            tourLog.time,
+            tourLog.threadName,
+            tourLog.logNumber,
+            stateNoBrowser, // text instead of an icon
+            subIndent);
+
+      final int prefixLength = logMessagePrefix.length();
+      final String linePrefix = UI.SPACE1.repeat(prefixLength + 3);
+
+      final String logMessageRaw = tourLog.message;
+      final String logMessageWithSpaces = logMessageRaw.replaceAll(
+
+            WEB.HTML_ELEMENT_BR,
+            WEB.HTML_ELEMENT_BR + linePrefix);
+      /*
+       * Replace new line breaks '<br>' with prefixed spaces
+       */
+
+      final String logMessage = String.format(UI.EMPTY_STRING
+
+            + "%s" //                        message prefix    //$NON-NLS-1$
+            + "   %s" + separator //         message           //$NON-NLS-1$
+            ,
+
+            logMessagePrefix,
+            logMessageWithSpaces);
+
+      return logMessage;
+   }
+
    void addLog(final TourLog tourLog) {
 
       if (isBrowserAvailable() && _isBrowserCompleted == false) {
@@ -564,53 +611,6 @@ public class TourLogView extends ViewPart {
 // SET_FORMATTING_ON
 
       return js;
-   }
-
-   private String createLogMessage_NoJs(final TourLog tourLog, final String stateNoBrowser) {
-
-      final String subIndent = tourLog.isSubLogItem
-            ? UI.SPACE3
-            : UI.EMPTY_STRING;
-
-      final String separator = "";//"\t"; //$NON-NLS-1$
-
-      final String logMessagePrefix = String.format(UI.EMPTY_STRING
-
-            + "%s" + separator //            time              //$NON-NLS-1$
-            + " [%-25s]" + separator //      thread name       //$NON-NLS-1$
-            + " %-5d" + separator //         log number        //$NON-NLS-1$
-            + " %-5s" + separator //         state icon        //$NON-NLS-1$
-            + " %s" + separator //           indent            //$NON-NLS-1$
-            ,
-
-            tourLog.time,
-            tourLog.threadName,
-            tourLog.logNumber,
-            stateNoBrowser, // text instead of an icon
-            subIndent);
-
-      final int prefixLength = logMessagePrefix.length();
-      final String linePrefix = UI.SPACE1.repeat(prefixLength + 3);
-
-      final String logMessageRaw = tourLog.message;
-      final String logMessageWithSpaces = logMessageRaw.replaceAll(
-
-            WEB.HTML_ELEMENT_BR,
-            WEB.HTML_ELEMENT_BR + linePrefix);
-      /*
-       * Replace new line breaks '<br>' with prefixed spaces
-       */
-
-      final String logMessage = String.format(UI.EMPTY_STRING
-
-            + "%s" //                        message prefix    //$NON-NLS-1$
-            + "   %s" + separator //         message           //$NON-NLS-1$
-            ,
-
-            logMessagePrefix,
-            logMessageWithSpaces);
-
-      return logMessage;
    }
 
    @Override

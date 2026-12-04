@@ -761,6 +761,18 @@ public class TimeTools {
    }
 
    /**
+    * @param instant
+    *
+    * @return Returns a zoned date time with the default time zone
+    */
+   public static ZonedDateTime getZonedDateTime(final Instant instant) {
+
+      return ZonedDateTime.ofInstant(
+            instant,
+            getDefaultTimeZone());
+   }
+
+   /**
     * @param epochOfMilli
     *           The number of milliseconds from 1970-01-01T00:00:00Z
     *

@@ -57,6 +57,8 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.PlatformUI;
 
+import jakarta.persistence.EntityManager;
+
 /**
  * This class controls all aspects of the application's execution
  */
@@ -350,6 +352,27 @@ public class Application implements IApplication {
       }
 
       try {
+
+         if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL)) {
+
+            // external db is selected -> check connection
+
+            try (EntityManager em = TourDatabase.getInstance().getEntityManager()) {
+
+               if (em == null) {
+
+                  // an error occurred
+
+                  return IApplication.EXIT_OK;
+               }
+
+            } catch (final Exception e) {
+
+               e.printStackTrace();
+
+               return IApplication.EXIT_OK;
+            }
+         }
 
          // Normal Eclipse RCP startup sequence
          final int returnCode = PlatformUI.createAndRunWorkbench(UI.display, new ApplicationWorkbenchAdvisor());

@@ -25,21 +25,31 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 
 import net.tourbook.application.TourbookPlugin;
+import net.tourbook.common.UI;
+import net.tourbook.common.time.TimeTools;
+import net.tourbook.common.util.StatusUtil;
+import net.tourbook.common.util.Util;
 import net.tourbook.preferences.ITourbookPreferences;
 import net.tourbook.tour.TourLogManager;
 
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.preference.IPreferenceStore;
+import org.eclipse.swt.widgets.Display;
 
 public class ExternalDatabase {
+
+   private static final char             NL                 = UI.NEW_LINE;
 
    private static final IPreferenceStore _prefStore         = TourbookPlugin.getPrefStore();
 
@@ -158,19 +168,31 @@ public class ExternalDatabase {
          final Path uriPath = Paths.get(uri.getPath());
          final String jarFileName = uriPath.getFileName().toString();
 
-         final Path targetPath = _externalDbPath.resolve(jarFileName);
+         final Path jarPath = _externalDbPath.resolve(jarFileName);
 
          // check if the file already exists locally
-         if (Files.exists(targetPath)) {
+         if (Files.exists(jarPath)) {
 
-            TourLogManager.log_DEFAULT("Jar file exists locally: %s".formatted(targetPath.toAbsolutePath()));
+            // Read all basic metadata in a single operation
+            final BasicFileAttributes attrs = Files.readAttributes(jarPath, BasicFileAttributes.class);
 
-            return targetPath;
+            final long sizeInBytes = attrs.size();
+            final Instant dateCreated = attrs.creationTime().toInstant();
+
+            final String jarDate = TimeTools.Formatter_DateTime_MS.format(TimeTools.getZonedDateTime(dateCreated));
+
+            TourLogManager.log_DEFAULT("Jar file exists locally: %s - Size: %d bytes - %s".formatted(
+
+                  jarPath.toAbsolutePath(),
+                  sizeInBytes,
+                  jarDate));
+
+            return jarPath;
          }
 
-         if (getJar_Download(_configJarDownloadUrl, targetPath)) {
+         if (getJar_Download(_configJarDownloadUrl, jarPath)) {
 
-            return targetPath;
+            return jarPath;
          }
 
       } finally {}
@@ -229,7 +251,7 @@ public class ExternalDatabase {
             if (fileSize > 0) {
                final int percent = (int) ((totalBytesRead * 100) / fileSize);
                if (percent != lastPercent) {
-                  System.out.print("\rDownloading: %d%".formatted(percent));
+                  System.out.print("\rDownloading: %d%%".formatted(percent));
                   lastPercent = percent;
                }
             } else {
@@ -291,12 +313,12 @@ public class ExternalDatabase {
 // SET_FORMATTING_ON
    }
 
-   public static void testConnection() {
+   public static boolean testConnection() {
 
-      // get current config
+      // set current config
       restoreState();
 
-      TourLogManager.log_TITLE("Testing connection: %s".formatted(_connectionUrl_Concatenated));
+      TourLogManager.log_TITLE("Testing external connection url: \"%s\"".formatted(_connectionUrl_Concatenated));
 
       try {
 
@@ -309,13 +331,38 @@ public class ExternalDatabase {
             if (checkDatabaseExists()) {
 
                testDB();
+
+               return true;
             }
          }
 
       } catch (final Exception e) {
 
-         TourLogManager.log_EXCEPTION_WithStacktrace(e);
+// SET_FORMATTING_OFF
+
+         // log all parameters
+         final String logConnection = NL
+
+               + "_configJarDownloadUrl\t\t= "           + _configJarDownloadUrl + NL //              //$NON-NLS-1$
+               + "_configJdbcDriver\t\t\t= "             + _configJdbcDriver + NL //                  //$NON-NLS-1$
+               + "_configConnectionUrl\t\t= "            + _configConnectionUrl + NL //               //$NON-NLS-1$
+               + "_configConnectionUrl_Parameters\t= "   + _configConnectionUrl_Parameters + NL //    //$NON-NLS-1$
+               + "_configDbUsername\t\t= "               + _configDbUsername + NL //                  //$NON-NLS-1$
+               + "_configDbPassword\t\t\t= **********"   + NL //                                      //$NON-NLS-1$
+               + "_configDbName\t\t\t= "                 + _configDbName + NL //                      //$NON-NLS-1$
+               + "_connectionUrl_Concatenated\t\t= "     + _connectionUrl_Concatenated + NL //        //$NON-NLS-1$
+         ;
+
+// SET_FORMATTING_ON
+
+         StatusUtil.log(logConnection, e);
+
+         MessageDialog.openError(Display.getDefault().getActiveShell(),
+               "MyTourbook External Server", //$NON-NLS-1$
+               logConnection + NL + Util.getStackTrace(e));
       }
+
+      return false;
    }
 
    private static void testDB() throws SQLException {
