@@ -33,7 +33,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -280,25 +279,20 @@ public class TourDatabase {
 
 // SET_FORMATTING_ON
 
-   public static final String  PARAMETER_FIRST     = "?";     //$NON-NLS-1$
-   public static final String  PARAMETER_FOLLOWING = ", ?";   //$NON-NLS-1$
-
-   private static final String DEFAULT_0           = "0";     //$NON-NLS-1$
-   private static final String DEFAULT_1_0         = "1.0";   //$NON-NLS-1$
-   private static final String DEFAULT_FALSE       = "false"; //$NON-NLS-1$
-   private static final String DEFAULT_IGNORED     = "-1";    //$NON-NLS-1$
+   public static final String PARAMETER_FIRST     = "?";     //$NON-NLS-1$
+   public static final String PARAMETER_FOLLOWING = ", ?";   //$NON-NLS-1$
 
    /**
     * ERROR XCL13: The parameter position '13' is out of range. The number of parameters for
     * this prepared statement is '12'.
     */
-   public static final String  SQL_ERROR_XCL13     = "XCL13"; //$NON-NLS-1$
+   public static final String SQL_ERROR_XCL13     = "XCL13"; //$NON-NLS-1$
 
    /**
     * ERROR XCL14: The column position '3' is out of range. The number of columns for this ResultSet
     * is '2'.
     */
-   public static final String  SQL_ERROR_XCL14     = "XCL14"; //$NON-NLS-1$
+   public static final String SQL_ERROR_XCL14     = "XCL14"; //$NON-NLS-1$
    //
    //
    private static volatile TourDatabase                   _instance;
@@ -470,11 +464,11 @@ public class TourDatabase {
 //   Smallest positive  REAL          1.175E-37
 //   Largest negative   REAL         -1.175E-37
 
-   public static final float   DEFAULT_FLOAT  = -1E+35f;
+   public static final float  DEFAULT_FLOAT  = -1E+35f;
    // This is Float.MIN_VALUE
-   public static final double  DEFAULT_DOUBLE = -1E+300;
+   public static final double DEFAULT_DOUBLE = -1E+300;
 
-   private static final String SQL_LONG_MIN_VALUE;
+// private static final String SQL_LONG_MIN_VALUE;
 // private static final String   SQL_INT_MIN_VALUE;
    private static final String SQL_FLOAT_MIN_VALUE;
    private static final String SQL_DOUBLE_MIN_VALUE;
@@ -493,8 +487,8 @@ public class TourDatabase {
 //
 ////////////////////////////////////////////////////////////////////////////////////////
 
-//      SQL_INT_MIN_VALUE = Integer.toString(Integer.MIN_VALUE);
-      SQL_LONG_MIN_VALUE = Long.toString(Long.MIN_VALUE);
+//    SQL_INT_MIN_VALUE = Integer.toString(Integer.MIN_VALUE);
+//    SQL_LONG_MIN_VALUE = Long.toString(Long.MIN_VALUE);
 
       SQL_FLOAT_MIN_VALUE = Float.toString(DEFAULT_FLOAT);
       SQL_DOUBLE_MIN_VALUE = Double.toString(DEFAULT_DOUBLE);
@@ -539,249 +533,6 @@ public class TourDatabase {
     * SQL utilities.
     */
    private static class SQL {
-
-      /**
-       * @param stmt
-       * @param table
-       * @param columnName
-       * @param defaultValue
-       *           Can be <code>null</code> then a default is not set
-       *
-       * @throws SQLException
-       */
-      private static void addColumn_BigInt(final Statement stmt,
-                                           final String table,
-                                           final String columnName,
-                                           final String defaultValue) throws SQLException {
-
-         if (isColumnAvailable(stmt.getConnection(), table, columnName)) {
-
-            // column already exist -> nothing to do
-
-            return;
-         }
-
-         if (defaultValue == null) {
-
-            // ignore default value
-
-            exec(stmt, "ALTER TABLE " + table + " ADD COLUMN " + columnName + " BIGINT"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-
-         } else {
-
-            exec(stmt, "ALTER TABLE " + table + " ADD COLUMN " + columnName + " BIGINT DEFAULT " + defaultValue); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-         }
-      }
-
-      /**
-       * @param stmt
-       * @param table
-       * @param columnName
-       * @param defaultValue
-       *           Default value.
-       *
-       * @throws SQLException
-       */
-      private static void addColumn_Boolean(final Statement stmt,
-                                            final String table,
-                                            final String columnName,
-                                            final String defaultValue) throws SQLException {
-
-         if (isColumnAvailable(stmt.getConnection(), table, columnName)) {
-
-            // column already exist -> nothing to do
-
-            return;
-         }
-
-         exec(stmt, "ALTER TABLE " + table + " ADD COLUMN " + columnName + " BOOLEAN DEFAULT " + defaultValue); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      }
-
-      private static void addColumn_Double(final Statement stmt,
-                                           final String table,
-                                           final String columnName,
-                                           final String defaultValue) throws SQLException {
-
-         if (isColumnAvailable(stmt.getConnection(), table, columnName)) {
-
-            // column already exist -> nothing to do
-
-            return;
-         }
-
-         exec(stmt, "ALTER TABLE " + table + " ADD COLUMN " + columnName + " DOUBLE DEFAULT " + defaultValue); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      }
-
-      private static void addColumn_Float(final Statement stmt,
-                                          final String table,
-                                          final String columnName,
-                                          final String defaultValue) throws SQLException {
-
-         if (isColumnAvailable(stmt.getConnection(), table, columnName)) {
-
-            // column already exist -> nothing to do
-
-            return;
-         }
-
-         exec(stmt, "ALTER TABLE " + table + " ADD COLUMN " + columnName + " FLOAT DEFAULT " + defaultValue); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      }
-
-      /**
-       * @param stmt
-       * @param table
-       * @param columnName
-       * @param defaultValue
-       *           Default value.
-       *
-       * @throws SQLException
-       */
-      private static void addColumn_Int(final Statement stmt,
-                                        final String table,
-                                        final String columnName,
-                                        final String defaultValue) throws SQLException {
-
-         if (isColumnAvailable(stmt.getConnection(), table, columnName)) {
-
-            // column already exist -> nothing to do
-
-            return;
-         }
-
-         exec(stmt, "ALTER TABLE " + table + " ADD COLUMN " + columnName + " INTEGER DEFAULT " + defaultValue); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      }
-
-      /**
-       * @param stmt
-       * @param table
-       * @param columnName
-       * @param defaultValue
-       *           Default value.
-       *
-       * @throws SQLException
-       */
-      private static void addColumn_SmallInt(final Statement stmt,
-                                             final String table,
-                                             final String columnName,
-                                             final String defaultValue) throws SQLException {
-
-         if (isColumnAvailable(stmt.getConnection(), table, columnName)) {
-
-            // column already exist -> nothing to do
-
-            return;
-         }
-
-         exec(stmt, "ALTER TABLE " + table + " ADD COLUMN " + columnName + " SMALLINT DEFAULT " + defaultValue); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      }
-
-      /**
-       * Creates a SQL statement to add a column for VARCHAR.
-       *
-       * @param stmt
-       * @param table
-       * @param columnName
-       * @param columnWidth
-       *
-       * @throws SQLException
-       */
-      private static void addColumn_VarCar(final Statement stmt,
-                                           final String table,
-                                           final String columnName,
-                                           final int columnWidth) throws SQLException {
-
-         if (isColumnAvailable(stmt.getConnection(), table, columnName)) {
-
-            // column already exist -> nothing to do
-
-            return;
-         }
-
-         exec(stmt, "ALTER TABLE " + table + " ADD COLUMN " + columnName + " VARCHAR(" + columnWidth + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-      }
-
-      private static void alterColumn_VarChar_Width(final Statement stmt,
-                                                    final String table,
-                                                    final String columnName,
-                                                    final int newWidth) throws SQLException {
-
-         if (isColumnAvailable(stmt.getConnection(), table, columnName) == false) {
-
-            // column do not exist -> this should not happen
-
-            throw new RuntimeException("Column do not exist: \"%s\"".formatted(columnName)); //$NON-NLS-1$
-         }
-
-         exec(stmt, "ALTER TABLE " + table + " ALTER COLUMN " + columnName + " SET DATA TYPE VARCHAR(" + newWidth + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-      }
-
-      /**
-       * @param stmt
-       * @param table
-       * @param columnName
-       * @param defaultValue
-       *           Default value.
-       *
-       * @throws SQLException
-       */
-      private static void cleanup_DropColumn(final Statement stmt,
-                                             final String table,
-                                             final String columnName) {
-
-         try {
-
-            if (isColumnAvailable(stmt.getConnection(), table, columnName)) {
-
-               // column exist -> drop it
-
-               exec(stmt, "ALTER TABLE " + table + " DROP COLUMN " + columnName); //$NON-NLS-1$ //$NON-NLS-2$
-            }
-
-         } catch (final SQLException e) {
-
-            StatusUtil.log(e);
-         }
-      }
-
-      private static void cleanup_DropConstraint(final Statement stmt,
-                                                 final String tableName,
-                                                 final String constraintName) throws SQLException {
-
-         if (isConstraintAvailable(stmt.getConnection(), tableName, constraintName) == false) {
-
-            // constraint is not available -> nothing to do
-
-            return;
-         }
-
-         try {
-
-            exec(stmt, "ALTER TABLE " + tableName + " DROP CONSTRAINT " + constraintName); //$NON-NLS-1$ //$NON-NLS-2$
-
-         } catch (final SQLException e) {
-
-            StatusUtil.log(e);
-         }
-      }
-
-      private static void cleanup_DropTable(final Statement stmt, final String tableName) throws SQLException {
-
-         if (isTableAvailable(stmt.getConnection(), tableName) == false) {
-
-            // table do NOT exist -> nothing to do
-
-            return;
-         }
-
-         try {
-
-            exec(stmt, "DROP TABLE " + tableName); //$NON-NLS-1$
-
-         } catch (final SQLException e) {
-
-            StatusUtil.log(e);
-         }
-      }
 
       /**
        * Creates an ID field and set's the primary key.
@@ -915,28 +666,6 @@ public class TourDatabase {
          exec(stmt, sql);
       }
 
-      /**
-       * @param stmt
-       * @param table
-       * @param oldColumnName
-       * @param newColumnName
-       *
-       * @throws SQLException
-       */
-      private static void renameCol(final Statement stmt,
-                                    final String table,
-                                    final String oldColumnName,
-                                    final String newColumnName) throws SQLException {
-
-         if (isColumnAvailable(stmt.getConnection(), table, oldColumnName) == false) {
-
-            // old column do not exist (is already renamed) -> nothing to do
-
-            return;
-         }
-
-         exec(stmt, "RENAME COLUMN " + table + "." + oldColumnName + " TO " + newColumnName); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      }
    }
 
    private TourDatabase() {
@@ -1547,27 +1276,6 @@ public class TourDatabase {
       System.out.println("exec: " + sql); //$NON-NLS-1$
 
       stmt.execute(sql);
-   }
-
-   private static void exec(final Statement stmt, final String[] sqlStatements) throws SQLException {
-
-      for (final String sql : sqlStatements) {
-         exec(stmt, sql);
-      }
-   }
-
-   private static void exec_IgnoreException(final Statement stmt, final String sql) {
-
-      System.out.println("exec_IgnoreException: " + sql); //$NON-NLS-1$
-
-      try {
-
-         stmt.execute(sql);
-
-      } catch (final SQLException e) {
-
-         StatusUtil.logError(e.getMessage());
-      }
    }
 
    private static void execUpdate(final Statement stmt, final String sql) throws SQLException {
@@ -2770,86 +2478,6 @@ public class TourDatabase {
       }
    }
 
-   private static boolean isColumnAvailable(final Connection conn, final String table, final String column) {
-
-      try {
-
-         final DatabaseMetaData meta = conn.getMetaData();
-
-         // very IMPORTANT: The table name must be UPPERCASE
-         final ResultSet result = meta.getColumns(null, TABLE_SCHEMA, table.toUpperCase(), column.toUpperCase());
-
-         while (result.next()) {
-            return true;
-         }
-
-//         /*
-//          * Dump all columns
-//          */
-//         final DatabaseMetaData meta2 = conn.getMetaData();
-//         final ResultSet result2 = meta2.getColumns(null, TABLE_SCHEMA, table.toUpperCase(), null);
-//
-//         while (result2.next()) {
-//
-//            System.out.println("  "
-//                  + result2.getString("TABLE_SCHEM") + ", "
-//                  + result2.getString("TABLE_NAME") + ", "
-//                  + result2.getString("COLUMN_NAME") + ", "
-//                  + result2.getString("TYPE_NAME") + ", "
-//                  + result2.getInt("COLUMN_SIZE") + ", "
-//                  + result2.getString("NULLABLE"));
-//         }
-
-      } catch (final SQLException e) {
-         UI.showSQLException(e);
-      }
-
-      return false;
-   }
-
-   /**
-    * @param conn
-    * @param tableName
-    * @param constraintName
-    *
-    * @return
-    */
-   private static boolean isConstraintAvailable(final Connection conn, final String tableName, final String constraintName) {
-
-      try (Statement stmt = conn.createStatement()) {
-
-         final String sqlQuery = UI.EMPTY_STRING
-
-               + "SELECT" + NL //                                             //$NON-NLS-1$
-               + "   C.CONSTRAINTNAME," + NL //                               //$NON-NLS-1$
-               + "   T.TABLENAME," + NL //                                    //$NON-NLS-1$
-               + "   C.TYPE" + NL //                                          //$NON-NLS-1$
-               + "FROM" + NL //                                               //$NON-NLS-1$
-               + "   SYS.SYSCONSTRAINTS C," + NL //                           //$NON-NLS-1$
-               + "   SYS.SYSSCHEMAS S," + NL //                               //$NON-NLS-1$
-               + "   SYS.SYSTABLES T" + NL //                                 //$NON-NLS-1$
-               + "WHERE" + NL //                                              //$NON-NLS-1$
-               + "   C.SCHEMAID = S.SCHEMAID" + NL //                         //$NON-NLS-1$
-               + "   AND C.TABLEID = T.TABLEID" + NL //                       //$NON-NLS-1$
-
-               // NAMES must be UPPERCASE !!!
-               + "   AND T.TABLENAME  = '" + tableName.toUpperCase() + "'" + NL //          //$NON-NLS-1$ //$NON-NLS-2$
-               + "   AND C.CONSTRAINTNAME ='" + constraintName.toUpperCase() + "'" //       //$NON-NLS-1$ //$NON-NLS-2$
-         ;
-
-         final ResultSet result = stmt.executeQuery(sqlQuery);
-
-         while (result.next()) {
-            return true;
-         }
-
-      } catch (final SQLException e) {
-         UI.showSQLException(e);
-      }
-
-      return false;
-   }
-
    public static boolean isExternalDatabase() {
       return _isExternalDatabase;
    }
@@ -2945,90 +2573,6 @@ public class TourDatabase {
 //                  ) //
 //            );
          }
-
-      } catch (final SQLException e) {
-         UI.showSQLException(e);
-      }
-
-      return false;
-   }
-
-   private static boolean isPrimaryKeyAvailable(final Connection conn, final String table, final String key) {
-
-      try {
-
-         /**
-          * Finally found a solution here
-          * https://github.com/splicemachine/spliceengine/blob/master/splice_machine/src/test/java/com/splicemachine/derby/impl/sql/catalog/SqlProcedureColsIT.java
-          * to get the primary keys
-          */
-
-         /**
-          * Table MUST be UPPERCASE, otherwise it is not working !!!
-          */
-         final String tableUpper = table.toUpperCase();
-         final String sql = "CALL SYSIBM.SQLPRIMARYKEYS(NULL, NULL, '" + tableUpper + "', NULL)"; //$NON-NLS-1$ //$NON-NLS-2$
-
-         final Statement stmt = conn.createStatement();
-         final ResultSet rs = stmt.executeQuery(sql);
-
-         final String keyUpper = key.toUpperCase();
-
-         while (rs.next()) {
-
-            final String dbKeyName = rs.getString("PK_NAME"); //$NON-NLS-1$
-
-            if (keyUpper.equals(dbKeyName.toUpperCase())) {
-
-               return true;
-            }
-         }
-
-         stmt.close();
-
-      } catch (final SQLException e) {
-         UI.showSQLException(e);
-      }
-
-      return false;
-   }
-
-   private static boolean isTableAvailable(final Connection conn, final String table) {
-
-      try {
-
-         final DatabaseMetaData meta = conn.getMetaData();
-         final ResultSet result = meta.getTables(null, TABLE_SCHEMA, table.toUpperCase(), null);
-
-         while (result.next()) {
-            return true;
-         }
-
-//         /*
-//          * dump all columns
-//          */
-//         final DatabaseMetaData meta = conn.getMetaData();
-////         final ResultSet result = meta.getTables(null, null, null, new String[] {"TABLE"});
-//         final ResultSet result = meta.getTables(null, null, null, null);
-//
-//         while (result.next()) {
-//            System.out.println(("   " + result.getString("TABLE_CAT"))
-//                  + (", " + result.getString("TABLE_SCHEM"))
-//                  + (", " + result.getString("TABLE_NAME"))
-//                  + (", " + result.getString("TABLE_TYPE"))
-//                  + (", " + result.getString("REMARKS")));
-//         }
-//
-////       TABLE_CAT String                   => table catalog (may be null)
-////       TABLE_SCHEM String                 => table schema (may be null)
-////       TABLE_NAME String                  => table name
-////       TABLE_TYPE String                  => table type. Typical types are "TABLE", "VIEW", "SYSTEM TABLE", "GLOBAL TEMPORARY", "LOCAL TEMPORARY", "ALIAS", "SYNONYM".
-////       REMARKS String                     => explanatory comment on the table
-////       TYPE_CAT String                    => the types catalog (may be null)
-////       TYPE_SCHEM String                  => the types schema (may be null)
-////       TYPE_NAME String                   => type name (may be null)
-////       SELF_REFERENCING_COL_NAME String   => name of the designated "identifier" column of a typed table (may be null)
-////       REF_GENERATION String              => specifies how values in SELF_REFERENCING_COL_NAME are created. Values are "SYSTEM", "USER", "DERIVED". (may be null)
 
       } catch (final SQLException e) {
          UI.showSQLException(e);
