@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -71,6 +72,8 @@ import net.tourbook.data.TourTag;
 import net.tourbook.data.TourTagCategory;
 import net.tourbook.data.TourType;
 import net.tourbook.data.TourWayPoint;
+import net.tourbook.database.dialect.CreateTableBuilder;
+import net.tourbook.database.dialect.ISqlDialect;
 import net.tourbook.preferences.ITourbookPreferences;
 import net.tourbook.search.FTSearchManager;
 import net.tourbook.tag.TagCollection;
@@ -96,6 +99,7 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.IPropertyListener;
 import org.eclipse.ui.PlatformUI;
 import org.hibernate.jpa.HibernatePersistenceConfiguration;
+import org.hibernate.tool.schema.Action;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -407,6 +411,8 @@ public class TourDatabase {
    private static ThreadPoolExecutor            _dbUpdateExecutor;
    private static ArrayBlockingQueue<Long>      _dbUpdateQueue              = new ArrayBlockingQueue<>(Util.NUMBER_OF_PROCESSORS);
 
+   private static ISqlDialect                   _sqlDialect;
+
    static {
 
       _isExternalDatabase = _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL);
@@ -528,10 +534,6 @@ public class TourDatabase {
    private int                                   _dbVersion_BeforeDesignUpdate;
 
    private boolean                               _isChecked_DbCreated;
-
-   private boolean                               _isMariaDbOrMySql;
-   private boolean                               _isPostgres;
-   private boolean                               _isSqlServer;
 
    /**
     * SQL utilities.
@@ -4528,37 +4530,32 @@ public class TourDatabase {
     * Create table {@link #TABLE_DB_VERSION_DATA}
     *
     * @param stmt
+    * @param initialVersionNumber
     *
     * @throws SQLException
     */
    private void createTable_DbVersion_Data(final Statement stmt, final int initialVersionNumber) throws SQLException {
 
-      // ensure table do not exist
-      if (isTableAvailable(stmt.getConnection(), TABLE_DB_VERSION_DATA)) {
+      // ensure table does not exist
+      if (_sqlDialect.tableExists(stmt.getConnection(), TABLE_DB_VERSION_DATA)) {
          return;
       }
-
-      String sql;
 
       /*
        * Create table
        */
-      sql = UI.EMPTY_STRING
+      final String createSql = new CreateTableBuilder(TABLE_DB_VERSION_DATA, _sqlDialect)
+            .column("version", "INTEGER NOT NULL") //$NON-NLS-1$ //$NON-NLS-2$
+            .build();
 
-            + "CREATE TABLE " + TABLE_DB_VERSION_DATA //       //$NON-NLS-1$
-            + " (" + NL //                                     //$NON-NLS-1$
-            + "   version INTEGER NOT NULL " + NL //           //$NON-NLS-1$
-            + " )"; //                                         //$NON-NLS-1$
-
-      exec(stmt, sql);
+      exec(stmt, createSql);
 
       /*
        * Create 1 record which contains the db data version
        */
+      final String insertSql = "INSERT INTO " + TABLE_DB_VERSION_DATA + " (version) VALUES (" + initialVersionNumber + ")"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
-      sql = "INSERT INTO " + TABLE_DB_VERSION_DATA + " VALUES (" + Integer.toString(initialVersionNumber) + ")"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-
-      execUpdate(stmt, sql);
+      execUpdate(stmt, insertSql);
    }
 
    /**
@@ -4573,22 +4570,18 @@ public class TourDatabase {
       /*
        * Create table
        */
-      String sql = UI.EMPTY_STRING
+      final String createSql = new CreateTableBuilder(TABLE_DB_VERSION_DESIGN, _sqlDialect)
+            .column("version", "INTEGER NOT NULL") //$NON-NLS-1$ //$NON-NLS-2$
+            .build();
 
-            + "CREATE TABLE " + TABLE_DB_VERSION_DESIGN //     //$NON-NLS-1$
-            + " (" + NL //                                     //$NON-NLS-1$
-            + "   version INTEGER NOT NULL " + NL //           //$NON-NLS-1$
-            + " )"; //                                         //$NON-NLS-1$
-
-      exec(stmt, sql);
+      exec(stmt, createSql);
 
       /*
        * Create 1 record which contains the db design version number
        */
+      final String insertSql = "INSERT INTO " + TABLE_DB_VERSION_DESIGN + " (version) VALUES (" + TOURBOOK_DB_VERSION + ")"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
-      sql = "INSERT INTO " + TABLE_DB_VERSION_DESIGN + " VALUES (" + Integer.toString(TOURBOOK_DB_VERSION) + ")"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-
-      execUpdate(stmt, sql);
+      execUpdate(stmt, insertSql);
    }
 
    /**
@@ -4952,7 +4945,7 @@ public class TourDatabase {
    }
 
    /**
-    * create table {@link #TABLE_TOUR_DATA}
+    * Create table {@link #TABLE_TOUR_DATA}
     *
     * @param stmt
     *
@@ -4960,402 +4953,248 @@ public class TourDatabase {
     */
    private void createTable_TourData(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourData
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_DATA + "   (                             " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + "   StartYear                              SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
-            + "   StartMonth                             SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
-            + "   StartDay                               SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
-            + "   StartHour                              SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
-            + "   StartMinute                            SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
-            + "   StartWeek                              SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
-            + "   StartDistance                          INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-            + "   Distance                               INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-            + "   StartAltitude                          SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
-            + "   StartPulse                             SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
-            + "   DpTolerance                            SMALLINT NOT NULL,            " + NL //$NON-NLS-1$
-            + "   TourDistance                           INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-
-            // replaced with BIGINT values in version 22
-            // + "   tourRecordingTime                   INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-            // + "   tourDrivingTime                     INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-
-            + "   tourAltUp                              INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-            + "   tourAltDown                            INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-
-            + "   deviceTourType                         VARCHAR(" + TourData.DB_LENGTH_DEVICE_TOUR_TYPE + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   devicePluginId                         VARCHAR(" + TourData.DB_LENGTH_DEVICE_PLUGIN_ID + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            + "   deviceTravelTime                       BIGINT NOT NULL,              " + NL //$NON-NLS-1$
-            + "   deviceDistance                         INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-            + "   deviceWheel                            INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-            + "   deviceWeight                           INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-            + "   deviceTotalUp                          INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-            + "   deviceTotalDown                        INTEGER NOT NULL,             " + NL //$NON-NLS-1$
-
-            // version 3 start
-            + "   deviceMode                             SMALLINT,                     " + NL //$NON-NLS-1$
-            + "   deviceTimeInterval                     SMALLINT,                     " + NL //$NON-NLS-1$
-            // version 3 end
-
-            // version 4 start
-
-            // from markus
-            // replaced with FLOAT values in version 21
-            // + "   maxAltitude            INTEGER,                          " + NL //$NON-NLS-1$
-            // + "   maxPulse               INTEGER,                          " + NL //$NON-NLS-1$
-            // + "   avgPulse               INTEGER,                          " + NL //$NON-NLS-1$
-            // + "   avgCadence             INTEGER,                          " + NL //$NON-NLS-1$
-            // + "   avgTemperature         INTEGER,                          " + NL //$NON-NLS-1$
-
-            + "   maxSpeed                               FLOAT,                                                   " + NL //$NON-NLS-1$
-            + "   tourTitle                              VARCHAR(" + TourData.DB_LENGTH_TOUR_TITLE + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // OLD + "tourDescription                    VARCHAR(4096),                                           " + NL // version <= 9
-            + "   tourDescription                        VARCHAR(" + TourData.DB_LENGTH_TOUR_DESCRIPTION_V10 + ")," + NL // modified in version 10 //$NON-NLS-1$ //$NON-NLS-2$
-
-            + "   tourStartPlace                         VARCHAR(" + TourData.DB_LENGTH_TOUR_START_PLACE_V52 + ")," + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   tourEndPlace                           VARCHAR(" + TourData.DB_LENGTH_TOUR_END_PLACE_V52 + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            + "   calories                               INTEGER,                                                 " + NL //$NON-NLS-1$
-//
-// RENAMED FIELD - bikerWeight
-//
-            + "   bodyWeight                             FLOAT,                                                   " + NL //$NON-NLS-1$
-            + "   " + KEY_BIKE + "                       BIGINT,                                                  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // from wolfgang
-            + "   devicePluginName                       VARCHAR(" + TourData.DB_LENGTH_DEVICE_PLUGIN_NAME + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   deviceModeName                         VARCHAR(" + TourData.DB_LENGTH_DEVICE_MODE_NAME + "),    " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 4 end
-
-            + "   " + KEY_TOUR_TYPE + "                  BIGINT,                       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   " + KEY_PERSON + "                     BIGINT,                       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 6 start
-
-            + "   tourImportFilePath                     VARCHAR(" + TourData.DB_LENGTH_TOUR_IMPORT_FILE_PATH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 6 end
-
-            // version 7 start
-
-            + "   mergeSourceTourId                      BIGINT,                       " + NL //$NON-NLS-1$
-            + "   mergeTargetTourId                      BIGINT,                       " + NL //$NON-NLS-1$
-            + "   mergedTourTimeOffset                   INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   mergedAltitudeOffset                   INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   startSecond                            SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-
-            // version 7 end
-
-            // version 8 start
-
-            + "   weather_Wind_Direction                 INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   weather_Wind_Speed                     INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   weather_Clouds                         VARCHAR(" + TourData.DB_LENGTH_WEATHER_CLOUDS + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   restPulse                              INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   isDistanceFromSensor                   SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-
-            // version 8 end
-
-            // version 9 start
-
-            + "   startWeekYear                          SMALLINT DEFAULT 1977,        " + NL //$NON-NLS-1$
-
-            // version 9 end
-
-            // version 10 start
-
-            // tourWayPoints is mapped in TourData
-
-            // version 10 end----------
-
-            // version 11 start
-            //
-            + "   DateTimeCreated                        BIGINT DEFAULT 0,             " + NL //$NON-NLS-1$
-            + "   DateTimeModified                       BIGINT DEFAULT 0,             " + NL //$NON-NLS-1$
-
-            // version 11 end ---------
-
-            // version 12 start
-            //
-            + "   IsPulseSensorPresent                   INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   IsPowerSensorPresent                   INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   DeviceAvgSpeed                         FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   DeviceFirmwareVersion                  VARCHAR(" + TourData.DB_LENGTH_DEVICE_FIRMWARE_VERSION + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 12 end ---------
-
-            // version 13 start
-
-            + "   TemperatureScale                       INTEGER DEFAULT 1,            " + NL //$NON-NLS-1$
-            + "   Weather                                VARCHAR(" + TourData.DB_LENGTH_WEATHER_V48 + "),      " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 13 end ---------
-
-            // version 14 start
-
-            + "   ConconiDeflection                      INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            // version 14 end ---------
-
-            // version 17 start
-
-            + "   hrZone0                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   hrZone1                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   hrZone2                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   hrZone3                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   hrZone4                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   hrZone5                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   hrZone6                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   hrZone7                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   hrZone8                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-            + "   hrZone9                                INTEGER DEFAULT -1,           " + NL //$NON-NLS-1$
-
-            // version 17 end ---------
-
-            // version 18 start
-
-            + "   NumberOfHrZones                        INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            // version 18 end ---------
-
-            // version 21 start
-
-            + "   maxAltitude                            FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   maxPulse                               FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   avgPulse                               FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   avgCadence                             FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   weather_Temperature_Average_Device     FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-
-            // version 21 end ---------
-
-            // version 22 start  -  12.12
-
-            + "   TourStartTime                          BIGINT DEFAULT 0,             " + NL //$NON-NLS-1$
-            + "   TourEndTime                            BIGINT DEFAULT 0,             " + NL //$NON-NLS-1$
-
-//
-// RENAMED FIELDs - from TourRecordingTime, TourDrivingTime
-//
-            + "   TourDeviceTime_Elapsed                 BIGINT DEFAULT 0,             " + NL //$NON-NLS-1$
-            + "   TourComputedTime_Moving                BIGINT DEFAULT 0,             " + NL //$NON-NLS-1$
-
-            // version 22 end ---------
-
-            // version 23 start  -  13.2
-
-            + "   numberOfTimeSlices                     INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   numberOfPhotos                         INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   photoTimeAdjustment                    INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            // version 23 end ---------
-
-            // version 27 start  -  15.5
-
-            + "   frontShiftCount                        INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   rearShiftCount                         INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            // version 27 end ---------
-
-            // version 29 start  -  15.12
-
-            + "   TourImportFileName                     VARCHAR(" + TourData.DB_LENGTH_TOUR_IMPORT_FILE_NAME + "),      " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 29 end ---------
-
-            // version 30 start  -  16.1
-
-            + "   power_Avg                              FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   power_Max                              INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   power_Normalized                       INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   power_FTP                              INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            + "   power_TotalWork                        BIGINT DEFAULT 0,             " + NL //$NON-NLS-1$
-            + "   power_TrainingStressScore              FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   power_IntensityFactor                  FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-
-            + "   power_PedalLeftRightBalance            INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   power_AvgLeftTorqueEffectiveness       FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   power_AvgRightTorqueEffectiveness      FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   power_AvgLeftPedalSmoothness           FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   power_AvgRightPedalSmoothness          FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-
-            // version 30 end ---------
-
-            // version 31 start  -  16.5
-
-            + "   CadenceMultiplier                      FLOAT DEFAULT 1.0,            " + NL //$NON-NLS-1$
-            + "   IsStrideSensorPresent                  INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            // version 31 end ---------
-
-            // version 32 start  -  >16.8 ???
-
-            + "   TimeZoneId                             VARCHAR(" + TourData.DB_LENGTH_TIME_ZONE_ID + "),    " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 32 end ---------
-
-            // version 35 start  -  18.7
-
-            + "   runDyn_StanceTime_Min                  SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_StanceTime_Max                  SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_StanceTime_Avg                  FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-
-            + "   runDyn_StanceTimeBalance_Min           SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_StanceTimeBalance_Max           SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_StanceTimeBalance_Avg           FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-
-            + "   runDyn_StepLength_Min                  SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_StepLength_Max                  SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_StepLength_Avg                  FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-
-            + "   runDyn_VerticalOscillation_Min         SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_VerticalOscillation_Max         SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_VerticalOscillation_Avg         FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-
-            + "   runDyn_VerticalRatio_Min               SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_VerticalRatio_Max               SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   runDyn_VerticalRatio_Avg               FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-
-            // version 35 end ---------
-
-            // version 36 start  -  18.12
-
-            + "   surfing_NumberOfEvents                 SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   surfing_MinSpeed_StartStop             SMALLINT DEFAULT -1,          " + NL //$NON-NLS-1$
-            + "   surfing_MinSpeed_Surfing               SMALLINT DEFAULT -1,          " + NL //$NON-NLS-1$
-            + "   surfing_MinTimeDuration                SMALLINT DEFAULT -1,          " + NL //$NON-NLS-1$
-
-            + "   surfing_IsMinDistance                  BOOLEAN  DEFAULT FALSE,       " + NL //$NON-NLS-1$
-            + "   surfing_MinDistance                    SMALLINT DEFAULT -1,          " + NL //$NON-NLS-1$
-
-            // version 36 end ---------
-
-            // version 37 start  -  19.3
-
-            + "   hasGeoData                             BOOLEAN  DEFAULT FALSE,       " + NL //$NON-NLS-1$
-
-            // version 37 end ---------
-
-            // version 38 start  -  19.5
-
-            + "   training_TrainingEffect_Aerob          FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   training_TrainingEffect_Anaerob        FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   training_TrainingPerformance           FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-
-            // version 38 end
-
-            // version 39 start  -  19.7
-
-            + "   isWeatherDataFromProvider              BOOLEAN  DEFAULT FALSE,       " + NL //$NON-NLS-1$
-            + "   weather_Humidity                       SMALLINT DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   weather_Precipitation                  FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   weather_Pressure                       FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   weather_Temperature_Min_Device         FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   weather_Temperature_Max_Device         FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-            + "   weather_Temperature_WindChill          FLOAT    DEFAULT 0,           " + NL //$NON-NLS-1$
-
-            // version 39 end
-
-            // version 40 start  -  19.10
-
-            + "   power_DataSource                       VARCHAR(" + TourData.DB_LENGTH_POWER_DATA_SOURCE + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   cadenceZone_SlowTime                   INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   cadenceZone_FastTime                   INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   cadenceZones_DelimiterValue            INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-            + "   avgAltitudeChange                      INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            // version 40 end
-
-            // version 41 start  -  20.8
-
-            + "   maxPace                                FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-
-            // version 41 end
-
-            // version 42 start  -  20.11.1
-
-            + "   tourDeviceTime_Recorded                BIGINT,                       " + NL //$NON-NLS-1$
-            + "   tourDeviceTime_Paused                  BIGINT,                       " + NL //$NON-NLS-1$
-            + "   bodyFat                                FLOAT,                        " + NL //$NON-NLS-1$
-
-            // version 42 end
-
-            // version 45 start  -  21.9
-
-            /*
-             * The first default values were 0 but only when a new tour db was created
-             * and not when the tour db was updated !!!
-             */
-            + "   Battery_Percentage_Start               SMALLINT DEFAULT -1,          " + NL //$NON-NLS-1$
-            + "   Battery_Percentage_End                 SMALLINT DEFAULT -1,          " + NL //$NON-NLS-1$
-
-            // version 45 end
-
-            // version 46 start  -  after 21.9
-            // version 46 end
-
-            // version 47 start  -  after 21.12
-
-            + "   weather_Temperature_Average            FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   weather_Temperature_Max                FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   weather_Temperature_Min                FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-            + "   weather_Snowfall                       FLOAT DEFAULT 0,              " + NL //$NON-NLS-1$
-
-            // version 47 end
-
-            // version 50 start  -  23.5
-
-            + "   weather_AirQuality                     VARCHAR(" + TourData.DB_LENGTH_WEATHER_AIRQUALITY + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 50 end
-
-            // version 52 start  -  23.12
-
-            + "   tourLocationStart_LocationID           BIGINT,                       " + NL //$NON-NLS-1$
-            + "   tourLocationEnd_LocationID             BIGINT,                       " + NL //$NON-NLS-1$
-
-            // version 52 end
-
-            // version 58 start  -  25.6
-
-            + "   poolLength                             INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            // version 58 end
-
-            // version 59 start  -  25.11
-
-            + "   numberOfPassedVehicles                 INTEGER DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            // version 59 end
-
-            // version 63 start  -  26.9
-
-            + "   nutrition_TotalCarbohydrates           FLOAT DEFAULT 0,            " + NL //$NON-NLS-1$
-
-            // version 63 end
-
-            + SQL.createField_EntityId(ENTITY_ID_TOUR, false)
-
-            // version 5 start
-            /**
-             * Disabled because when two blob object's are deserialized then the error occurs:
-             * <p>
-             * java.io.StreamCorruptedException: invalid stream header: 00ACED00
-             * <p>
-             * -> the gpsData are put into the serieData object
-             */
-            //   + "gpsData                              BLOB,                         " + NL //$NON-NLS-1$
-
-            // version 5 end
-
-            + "   serieData                              BLOB                          " + NL //$NON-NLS-1$
-
-            + ")"); //$NON-NLS-1$
+// SET_FORMATTING_OFF
+
+      final String boolDefaultFalse = _sqlDialect.booleanType() + " DEFAULT " + _sqlDialect.booleanDefault(false);
+      final String dbl              = _sqlDialect.doubleType();
+      final String dblDefault0      = dbl + " DEFAULT 0";
+
+      final String sql = new CreateTableBuilder(TABLE_TOUR_DATA, _sqlDialect)
+
+            .primaryKeyIdentity(ENTITY_ID_TOUR, ENTITY_ID_TOUR + "_pk")
+
+            .column("StartYear",                                "SMALLINT NOT NULL")
+            .column("StartMonth",                               "SMALLINT NOT NULL")
+            .column("StartDay",                                 "SMALLINT NOT NULL")
+            .column("StartHour",                                "SMALLINT NOT NULL")
+            .column("StartMinute",                              "SMALLINT NOT NULL")
+            .column("StartWeek",                                "SMALLINT NOT NULL")
+            .column("StartDistance",                            "INTEGER NOT NULL")
+            .column("Distance",                                 "INTEGER NOT NULL")
+            .column("StartAltitude",                            "SMALLINT NOT NULL")
+            .column("StartPulse",                               "SMALLINT NOT NULL")
+            .column("DpTolerance",                              "SMALLINT NOT NULL")
+            .column("TourDistance",                             "INTEGER NOT NULL")
+
+            .column("tourAltUp",                                "INTEGER NOT NULL")
+            .column("tourAltDown",                              "INTEGER NOT NULL")
+
+            .column("deviceTourType",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_TOUR_TYPE))
+            .column("devicePluginId",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_PLUGIN_ID))
+
+            .column("deviceTravelTime",                         "BIGINT NOT NULL")
+            .column("deviceDistance",                           "INTEGER NOT NULL")
+            .column("deviceWheel",                              "INTEGER NOT NULL")
+            .column("deviceWeight",                             "INTEGER NOT NULL")
+            .column("deviceTotalUp",                            "INTEGER NOT NULL")
+            .column("deviceTotalDown",                          "INTEGER NOT NULL")
+
+            // version 3
+            .column("deviceMode",                               "SMALLINT")
+            .column("deviceTimeInterval",                       "SMALLINT")
+
+            // version 4
+            .column("maxSpeed",                                 dbl)
+            .column("tourTitle",                                _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_TITLE))
+            .column("tourDescription",                          _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_DESCRIPTION_V10))
+            .column("tourStartPlace",                           _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_START_PLACE_V52))
+            .column("tourEndPlace",                             _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_END_PLACE_V52))
+            .column("calories",                                 "INTEGER")
+            .column("bodyWeight",                               dbl)
+            .column(KEY_BIKE,                                   "BIGINT")
+            .column("devicePluginName",                         _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_PLUGIN_NAME))
+            .column("deviceModeName",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_MODE_NAME))
+
+            .column(KEY_TOUR_TYPE,                              "BIGINT")
+            .column(KEY_PERSON,                                 "BIGINT")
+
+            // version 6
+            .column("tourImportFilePath",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_PATH))
+
+            // version 7
+            .column("mergeSourceTourId",                        "BIGINT")
+            .column("mergeTargetTourId",                        "BIGINT")
+            .column("mergedTourTimeOffset",                     "INTEGER DEFAULT 0")
+            .column("mergedAltitudeOffset",                     "INTEGER DEFAULT 0")
+            .column("startSecond",                              "SMALLINT DEFAULT 0")
+
+            // version 8
+            .column("weather_Wind_Direction",                   "INTEGER DEFAULT -1")
+            .column("weather_Wind_Speed",                       "INTEGER DEFAULT 0")
+            .column("weather_Clouds",                           _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_CLOUDS))
+            .column("restPulse",                                "INTEGER DEFAULT 0")
+            .column("isDistanceFromSensor",                     "SMALLINT DEFAULT 0")
+
+            // version 9
+            .column("startWeekYear",                            "SMALLINT DEFAULT 1977")
+
+            // version 11
+            .column("DateTimeCreated",                          "BIGINT DEFAULT 0")
+            .column("DateTimeModified",                         "BIGINT DEFAULT 0")
+
+            // version 12
+            .column("IsPulseSensorPresent",                     "INTEGER DEFAULT 0")
+            .column("IsPowerSensorPresent",                     "INTEGER DEFAULT 0")
+            .column("DeviceAvgSpeed",                           dblDefault0)
+            .column("DeviceFirmwareVersion",                    _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_FIRMWARE_VERSION))
+
+            // version 13
+            .column("TemperatureScale",                         "INTEGER DEFAULT 1")
+            .column("Weather",                                  _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_V48))
+
+            // version 14
+            .column("ConconiDeflection",                        "INTEGER DEFAULT 0")
+
+            // version 17
+            .column("hrZone0",                                  "INTEGER DEFAULT -1")
+            .column("hrZone1",                                  "INTEGER DEFAULT -1")
+            .column("hrZone2",                                  "INTEGER DEFAULT -1")
+            .column("hrZone3",                                  "INTEGER DEFAULT -1")
+            .column("hrZone4",                                  "INTEGER DEFAULT -1")
+            .column("hrZone5",                                  "INTEGER DEFAULT -1")
+            .column("hrZone6",                                  "INTEGER DEFAULT -1")
+            .column("hrZone7",                                  "INTEGER DEFAULT -1")
+            .column("hrZone8",                                  "INTEGER DEFAULT -1")
+            .column("hrZone9",                                  "INTEGER DEFAULT -1")
+
+            // version 18
+            .column("NumberOfHrZones",                          "INTEGER DEFAULT 0")
+
+            // version 21
+            .column("maxAltitude",                              dblDefault0)
+            .column("maxPulse",                                 dblDefault0)
+            .column("avgPulse",                                 dblDefault0)
+            .column("avgCadence",                               dblDefault0)
+            .column("weather_Temperature_Average_Device",       dblDefault0)
+
+            // version 22 - 12.12
+            .column("TourStartTime",                            "BIGINT DEFAULT 0")
+            .column("TourEndTime",                              "BIGINT DEFAULT 0")
+            .column("TourDeviceTime_Elapsed",                   "BIGINT DEFAULT 0")
+            .column("TourComputedTime_Moving",                  "BIGINT DEFAULT 0")
+
+            // version 23 - 13.2
+            .column("numberOfTimeSlices",                       "INTEGER DEFAULT 0")
+            .column("numberOfPhotos",                           "INTEGER DEFAULT 0")
+            .column("photoTimeAdjustment",                      "INTEGER DEFAULT 0")
+
+            // version 27 - 15.5
+            .column("frontShiftCount",                          "INTEGER DEFAULT 0")
+            .column("rearShiftCount",                           "INTEGER DEFAULT 0")
+
+            // version 29 - 15.12
+            .column("TourImportFileName",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_NAME))
+
+            // version 30 - 16.1
+            .column("power_Avg",                                dblDefault0)
+            .column("power_Max",                                "INTEGER DEFAULT 0")
+            .column("power_Normalized",                         "INTEGER DEFAULT 0")
+            .column("power_FTP",                                "INTEGER DEFAULT 0")
+            .column("power_TotalWork",                          "BIGINT DEFAULT 0")
+            .column("power_TrainingStressScore",                dblDefault0)
+            .column("power_IntensityFactor",                    dblDefault0)
+            .column("power_PedalLeftRightBalance",              "INTEGER DEFAULT 0")
+            .column("power_AvgLeftTorqueEffectiveness",         dblDefault0)
+            .column("power_AvgRightTorqueEffectiveness",        dblDefault0)
+            .column("power_AvgLeftPedalSmoothness",             dblDefault0)
+            .column("power_AvgRightPedalSmoothness",            dblDefault0)
+
+            // version 31 - 16.5
+            .column("CadenceMultiplier",                        dbl + " DEFAULT 1.0")
+            .column("IsStrideSensorPresent",                    "INTEGER DEFAULT 0")
+
+            // version 32
+            .column("TimeZoneId",                               _sqlDialect.varcharType(TourData.DB_LENGTH_TIME_ZONE_ID))
+
+            // version 35 - 18.7
+            .column("runDyn_StanceTime_Min",                    "SMALLINT DEFAULT 0")
+            .column("runDyn_StanceTime_Max",                    "SMALLINT DEFAULT 0")
+            .column("runDyn_StanceTime_Avg",                    dblDefault0)
+            .column("runDyn_StanceTimeBalance_Min",             "SMALLINT DEFAULT 0")
+            .column("runDyn_StanceTimeBalance_Max",             "SMALLINT DEFAULT 0")
+            .column("runDyn_StanceTimeBalance_Avg",             dblDefault0)
+            .column("runDyn_StepLength_Min",                    "SMALLINT DEFAULT 0")
+            .column("runDyn_StepLength_Max",                    "SMALLINT DEFAULT 0")
+            .column("runDyn_StepLength_Avg",                    dblDefault0)
+            .column("runDyn_VerticalOscillation_Min",           "SMALLINT DEFAULT 0")
+            .column("runDyn_VerticalOscillation_Max",           "SMALLINT DEFAULT 0")
+            .column("runDyn_VerticalOscillation_Avg",           dblDefault0)
+            .column("runDyn_VerticalRatio_Min",                 "SMALLINT DEFAULT 0")
+            .column("runDyn_VerticalRatio_Max",                 "SMALLINT DEFAULT 0")
+            .column("runDyn_VerticalRatio_Avg",                 dblDefault0)
+
+            // version 36 - 18.12
+            .column("surfing_NumberOfEvents",                   "SMALLINT DEFAULT 0")
+            .column("surfing_MinSpeed_StartStop",               "SMALLINT DEFAULT -1")
+            .column("surfing_MinSpeed_Surfing",                 "SMALLINT DEFAULT -1")
+            .column("surfing_MinTimeDuration",                  "SMALLINT DEFAULT -1")
+            .column("surfing_IsMinDistance",                    boolDefaultFalse)
+            .column("surfing_MinDistance",                      "SMALLINT DEFAULT -1")
+
+            // version 37 - 19.3
+            .column("hasGeoData",                               boolDefaultFalse)
+
+            // version 38 - 19.5
+            .column("training_TrainingEffect_Aerob",            dblDefault0)
+            .column("training_TrainingEffect_Anaerob",          dblDefault0)
+            .column("training_TrainingPerformance",             dblDefault0)
+
+            // version 39 - 19.7
+            .column("isWeatherDataFromProvider",                boolDefaultFalse)
+            .column("weather_Humidity",                         "SMALLINT DEFAULT 0")
+            .column("weather_Precipitation",                    dblDefault0)
+            .column("weather_Pressure",                         dblDefault0)
+            .column("weather_Temperature_Min_Device",           dblDefault0)
+            .column("weather_Temperature_Max_Device",           dblDefault0)
+            .column("weather_Temperature_WindChill",            dblDefault0)
+
+            // version 40 - 19.10
+            .column("power_DataSource",                         _sqlDialect.varcharType(TourData.DB_LENGTH_POWER_DATA_SOURCE))
+            .column("cadenceZone_SlowTime",                     "INTEGER DEFAULT 0")
+            .column("cadenceZone_FastTime",                     "INTEGER DEFAULT 0")
+            .column("cadenceZones_DelimiterValue",              "INTEGER DEFAULT 0")
+            .column("avgAltitudeChange",                        "INTEGER DEFAULT 0")
+
+            // version 41 - 20.8
+            .column("maxPace",                                  dblDefault0)
+
+            // version 42 - 20.11.1
+            .column("tourDeviceTime_Recorded",                  "BIGINT")
+            .column("tourDeviceTime_Paused",                    "BIGINT")
+            .column("bodyFat",                                  dbl)
+
+            // version 45 - 21.9
+            .column("Battery_Percentage_Start",                 "SMALLINT DEFAULT -1")
+            .column("Battery_Percentage_End",                   "SMALLINT DEFAULT -1")
+
+            // version 47 - after 21.12
+            .column("weather_Temperature_Average",              dblDefault0)
+            .column("weather_Temperature_Max",                  dblDefault0)
+            .column("weather_Temperature_Min",                  dblDefault0)
+            .column("weather_Snowfall",                         dblDefault0)
+
+            // version 50 - 23.5
+            .column("weather_AirQuality",                       _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_AIRQUALITY))
+
+            // version 52 - 23.12
+            .column("tourLocationStart_LocationID",             "BIGINT")
+            .column("tourLocationEnd_LocationID",               "BIGINT")
+
+            // version 58 - 25.6
+            .column("poolLength",                               "INTEGER DEFAULT 0")
+
+            // version 59 - 25.11
+            .column("numberOfPassedVehicles",                   "INTEGER DEFAULT 0")
+
+            // version 63 - 26.9
+            .column("nutrition_TotalCarbohydrates",             dblDefault0)
+
+            // version 5
+            .column("serieData",                                _sqlDialect.blobType())
+
+            .build();
+
+      exec(stmt, sql);
 
       createIndex_TourData_005(stmt);
       createIndex_TourData_022(stmt);
@@ -5367,6 +5206,8 @@ public class TourDatabase {
 
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationStart_LocationID"); //$NON-NLS-1$
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationEnd_LocationID"); //$NON-NLS-1$
+
+// SET_FORMATTING_ON
    }
 
    /**
@@ -6276,7 +6117,7 @@ public class TourDatabase {
    }
 
    /**
-    * Create hibernate configuration for the current sql db
+    * Hibernate configuration (auto-detects dialect, uses DriverShim via DriverManager)
     *
     * @return
     */
@@ -6285,72 +6126,48 @@ public class TourDatabase {
       // ensure that sql constants are filled
       TourDatabase.getInstance();
 
-      final HibernatePersistenceConfiguration cfg = new HibernatePersistenceConfiguration("tourbook"); //$NON-NLS-1$
+// SET_FORMATTING_OFF
 
-      // 1. Define EJB / Hibernate properties
-      final Map<String, Object> props = new HashMap<>();
+      return new HibernatePersistenceConfiguration("tourbook")
 
-//SET_FORMATTING_OFF
+            .jdbcUrl(            SQL_DB_TOUR_DB_URL)
+            .jdbcCredentials(    SQL_DB_USERNAME, SQL_DB_PASSWORD)
+//          .jdbcDriver(         SQL_DB_DRIVER_CLASS)
 
-      // Database Connection Settings
-      props.put("hibernate.connection.driver_class",  SQL_DB_DRIVER_CLASS); //$NON-NLS-1$
-      props.put("hibernate.connection.url",           SQL_DB_TOUR_DB_URL); //$NON-NLS-1$
-      props.put("hibernate.connection.username",      SQL_DB_USERNAME); //$NON-NLS-1$
-      props.put("hibernate.connection.password",      SQL_DB_PASSWORD); //$NON-NLS-1$
+            .schemaToolingAction(Action.NONE)
 
-      // debug sql
-//    props.put("hibernate.show_sql",                 "true");
-//    props.put("hibernate.format_sql",               "true");
+            // Register all @Entity classes explicitly
+            .managedClass(DeviceSensor           .class)
+            .managedClass(DeviceSensorValue      .class)
+            .managedClass(Equipment              .class)
+            .managedClass(EquipmentPart          .class)
+            .managedClass(TourBeverageContainer  .class)
+            .managedClass(TourBike               .class)
+            .managedClass(TourCompared           .class)
+            .managedClass(TourData               .class)
+            .managedClass(TourLocation           .class)
+            .managedClass(TourMarker             .class)
+            .managedClass(TourMarkerType         .class)
+            .managedClass(TourNutritionProduct   .class)
+            .managedClass(TourPerson             .class)
+            .managedClass(TourPersonHRZone       .class)
+            .managedClass(TourPhoto              .class)
+            .managedClass(TourReference          .class)
+            .managedClass(TourTag                .class)
+            .managedClass(TourTagCategory        .class)
+            .managedClass(TourType               .class)
+            .managedClass(TourWayPoint           .class);
 
-      // Inject properties into the configuration instance
-      cfg.properties(props);
-
-      // Manually register annotated Entity classes
-      cfg.managedClass(DeviceSensor           .class);
-      cfg.managedClass(DeviceSensorValue      .class);
-      cfg.managedClass(Equipment              .class);
-      cfg.managedClass(EquipmentPart          .class);
-      cfg.managedClass(TourBeverageContainer  .class);
-      cfg.managedClass(TourBike               .class);
-      cfg.managedClass(TourCompared           .class);
-      cfg.managedClass(TourData               .class);
-      cfg.managedClass(TourLocation           .class);
-      cfg.managedClass(TourMarker             .class);
-      cfg.managedClass(TourMarkerType         .class);
-      cfg.managedClass(TourNutritionProduct   .class);
-      cfg.managedClass(TourPerson             .class);
-      cfg.managedClass(TourPersonHRZone       .class);
-      cfg.managedClass(TourPhoto              .class);
-      cfg.managedClass(TourReference          .class);
-      cfg.managedClass(TourTag                .class);
-      cfg.managedClass(TourTagCategory        .class);
-      cfg.managedClass(TourType               .class);
-      cfg.managedClass(TourWayPoint           .class);
-
-//SET_FORMATTING_ON
-
-      return cfg;
+// SET_FORMATTING_ON
    }
 
-   /**
-    * Detects the connected SQL engine once before creating or upgrading tables.
-    * Call this at the start of sqlStartup_40_CheckTable(conn) or
-    * sqlStartup_42_CreateAllTables(conn).
-    */
-   private void initDatabaseDialect(final Connection conn) throws SQLException {
+   // 1. Resolve dialect when opening the JDBC connection (after ExternalDatabase + DriverShim setup)
+   private void initDialect(final Connection conn) throws SQLException {
 
-      final String productName = conn.getMetaData().getDatabaseProductName().toLowerCase();
+      _sqlDialect = ISqlDialect.forConnection(conn);
 
-      _isMariaDbOrMySql = productName.contains("mariadb") || productName.contains("mysql");
-      _isSqlServer = productName.contains("microsoft sql server");
-      _isPostgres = productName.contains("postgresql");
-
-      if (_isMariaDbOrMySql) {
-
-         // Ensures MariaDB/MySQL allows ID 0 when a table starts its sequence at 0
-         try (Statement stmt = conn.createStatement()) {
-            stmt.execute("SET SESSION sql_mode = CONCAT(@@sql_mode, ',NO_AUTO_VALUE_ON_ZERO')");
-         }
+      try (Statement stmt = conn.createStatement()) {
+         stmt.execute(_sqlDialect.pingQuery());
       }
    }
 
@@ -6396,22 +6213,27 @@ public class TourDatabase {
          return true;
       }
 
-      // check if the driver can be loaded
       try {
 
          if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL)) {
 
-            if (ExternalDatabase.testConnection() == false) {
+            // check if the external db can be connected
 
-               final DialogExternalSqlConfiguration sqlConfigDialog = new DialogExternalSqlConfiguration();
+            if (ExternalDatabase.testConnection(false) == false) {
 
-               if (sqlConfigDialog.open() == Window.CANCEL) {
+               final DialogExternalSqlConfiguration sqlConfigDialog = new DialogExternalSqlConfiguration(ExternalDatabase.getConnectionException());
+
+               sqlConfigDialog.open();
+
+               if (sqlConfigDialog.isConnectionSuccessful() == false) {
 
                   return false;
                }
             }
 
          } else {
+
+            // check if the driver can be loaded
 
             Class.forName(SQL_DB_DRIVER_CLASS);
          }
@@ -6480,9 +6302,14 @@ public class TourDatabase {
       }
 
       /*
-       * Get a connection, this also creates only the internal H2 database when not yet available
+       * Get a connection, this also creates only the internal H2 database (not the tables) when not
+       * yet available
        */
-      try (Connection conn = getConnection_NotPooled()) {}
+      try (Connection conn = getConnection_NotPooled()) {
+
+         // setup the dialect with the first connection
+         initDialect(conn);
+      }
 
       _isChecked_DbCreated = true;
    }

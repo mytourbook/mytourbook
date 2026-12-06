@@ -15,15 +15,15 @@
  *******************************************************************************/
 package net.tourbook.database;
 
-import net.tourbook.Messages;
 import net.tourbook.application.TourbookPlugin;
+import net.tourbook.common.UI;
+import net.tourbook.common.util.Util;
 
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.dialogs.IDialogSettings;
 import org.eclipse.jface.dialogs.TitleAreaDialog;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
-import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.widgets.Button;
@@ -34,20 +34,23 @@ import org.eclipse.swt.widgets.Shell;
 
 public class DialogExternalSqlConfiguration extends TitleAreaDialog {
 
-   private static final IDialogSettings  _state     = TourbookPlugin.getState("net.tourbook.database.DialogExternalSqlConfiguration");//$NON-NLS-1$
-   private static final IPreferenceStore _prefStore = TourbookPlugin.getPrefStore();
+   private static final IDialogSettings _state = TourbookPlugin.getState("net.tourbook.database.DialogExternalSqlConfiguration");//$NON-NLS-1$
+
+   private boolean                      _isConnectionSuccessful;
+   private Exception                    _lastConnectionException;
+
+   private ExternalSqlConfigUI          _configUI;
 
    /*
     * UI controls
     */
+   private Button _btnTestConnection;
 
-   private Button _btnSave;
-
-   private Shell  _dialogShell;
-
-   public DialogExternalSqlConfiguration() {
+   public DialogExternalSqlConfiguration(final Exception lastConnectionException) {
 
       super(Display.getDefault().getActiveShell());
+
+      _lastConnectionException = lastConnectionException;
 
       // make dialog resizable
       setShellStyle(getShellStyle() | SWT.RESIZE);
@@ -58,10 +61,20 @@ public class DialogExternalSqlConfiguration extends TitleAreaDialog {
 
       super.configureShell(shell);
 
-      _dialogShell = shell;
-
       // set window title
       shell.setText("External Database Configuration");
+   }
+
+   @Override
+   public void create() {
+
+      super.create();
+
+      setTitle("Configure the external sql database");
+
+      if (_lastConnectionException != null) {
+         setErrorMessage(createConnectionErrorMessage(_lastConnectionException));
+      }
    }
 
    @Override
@@ -69,19 +82,31 @@ public class DialogExternalSqlConfiguration extends TitleAreaDialog {
 
       {
          /*
-          * Button: Compact
+          * Button: Test connection
           */
-         _btnSave = createButton(
+         _btnTestConnection = createButton(
                parent,
                IDialogConstants.CLIENT_ID + 2,
-               Messages.App_Action_Save,
+               "&Test Connection",
                false);
-         _btnSave.setToolTipText(Messages.Dialog_CompactDb_Button_Compact_Tooltip);
-         _btnSave.addSelectionListener(SelectionListener.widgetSelectedAdapter(selectionEvent -> onSave()));
+         _btnTestConnection.setToolTipText("Test connection with the current configuration");
+
+         _btnTestConnection.addSelectionListener(SelectionListener.widgetSelectedAdapter(selectionEvent -> onTestConnection()));
       }
 
       // create close button
       createButton(parent, IDialogConstants.CANCEL_ID, IDialogConstants.CLOSE_LABEL, true);
+   }
+
+   String createConnectionErrorMessage(final Exception exception) {
+
+      if (exception == null) {
+         return "null";
+      }
+
+      final String stackTrace = Util.getStackTrace(exception);
+
+      return "Cannot connect to the external database" + UI.NEW_LINE + stackTrace;
    }
 
    @Override
@@ -98,9 +123,9 @@ public class DialogExternalSqlConfiguration extends TitleAreaDialog {
 
       final Composite container = new Composite(parent, SWT.NONE);
       GridDataFactory.fillDefaults().grab(true, false).applyTo(container);
-      GridLayoutFactory.fillDefaults().numColumns(1).applyTo(container);
+      GridLayoutFactory.swtDefaults().numColumns(1).applyTo(container);
       {
-         new ExternalSqlConfigUI(container);
+         _configUI = new ExternalSqlConfigUI(container);
       }
 
       return container;
@@ -117,8 +142,32 @@ public class DialogExternalSqlConfiguration extends TitleAreaDialog {
 
    }
 
-   private void onSave() {
+   public boolean isConnectionSuccessful() {
+      return _isConnectionSuccessful;
+   }
 
+   private void onTestConnection() {
+
+      _configUI.saveState_ExternalDatabase();
+
+      setMessage("Tesing connection");
+      setErrorMessage(null);
+
+      if (ExternalDatabase.testConnection(false)) {
+
+         final String connectionUrl = ExternalDatabase.getConnectionUrl();
+
+         _isConnectionSuccessful = true;
+         setMessage("Could connect to %s".formatted(connectionUrl));
+
+      } else {
+
+         _isConnectionSuccessful = false;
+
+         final Exception connectionException = ExternalDatabase.getConnectionException();
+
+         setErrorMessage(createConnectionErrorMessage(connectionException));
+      }
    }
 
 }

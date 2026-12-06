@@ -18,8 +18,11 @@ package net.tourbook.preferences;
 import net.tourbook.Messages;
 import net.tourbook.application.TourbookPlugin;
 import net.tourbook.common.UI;
+import net.tourbook.database.ExternalDatabase;
 import net.tourbook.database.ExternalSqlConfigUI;
 import net.tourbook.database.TourDatabase;
+import net.tourbook.tour.TourLogManager;
+import net.tourbook.tour.TourLogManager.AutoOpenEvent;
 import net.tourbook.tour.TourManager;
 
 import org.eclipse.jface.dialogs.MessageDialog;
@@ -61,10 +64,14 @@ public class PrefPageTour extends PreferencePage implements IWorkbenchPreference
    private int                           _defaultSpinnerWidth;
 
    private PixelConverter                _pc;
+   private ExternalSqlConfigUI           _configUI;
 
    /*
     * UI controls
     */
+   private Button     _btnClearLog;
+   private Button     _btnTestConnection;
+
    private Spinner    _spinnerTourCacheSize;
 
    private Button     _btnClearCache;
@@ -75,6 +82,16 @@ public class PrefPageTour extends PreferencePage implements IWorkbenchPreference
 
    public PrefPageTour() {
 //      noDefaultAndApplyButton();
+   }
+
+   private void actionTestConnection() {
+
+      _configUI.saveState_ExternalDatabase();
+
+      // force to display the log view
+      TourLogManager.showLogView(AutoOpenEvent.EXCEPTION);
+
+      ExternalDatabase.testConnection();
    }
 
    @Override
@@ -129,10 +146,27 @@ public class PrefPageTour extends PreferencePage implements IWorkbenchPreference
          _rdoDbSystem_External.setText(Messages.Pref_TourDb_Radio_External);
 //       _rdoDbSystem_External.setToolTipText(Messages.Pref_TourDb_Radio_External_Tooltip);
 
-         new ExternalSqlConfigUI(container,
+         _configUI = new ExternalSqlConfigUI(container,
 
                // horizontal indent
                12);
+
+         final Composite containerActions = new Composite(parent, SWT.NONE);
+         gdGrabWidth.indent(12, 20).grab(true, false).applyTo(containerActions);
+         GridLayoutFactory.fillDefaults().numColumns(2).applyTo(containerActions);
+         {
+            _btnTestConnection = new Button(containerActions, SWT.PUSH);
+            _btnTestConnection.setText("&Test Connection");
+            _btnTestConnection.setToolTipText("Test connection with the current configuration");
+            _btnTestConnection.addSelectionListener(SelectionListener.widgetSelectedAdapter(
+                  selectionEvent -> actionTestConnection()));
+
+            _btnClearLog = new Button(containerActions, SWT.PUSH);
+            _btnClearLog.setText("Clear &Log");
+            _btnClearLog.setToolTipText("Clear tour log view");
+            _btnClearLog.addSelectionListener(SelectionListener.widgetSelectedAdapter(
+                  selectionEvent -> TourLogManager.clear()));
+         }
       }
 
       return container;

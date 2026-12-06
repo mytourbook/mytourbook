@@ -74,6 +74,8 @@ public class ExternalDatabase {
     */
    private static String                 _connectionUrl_Concatenated;
 
+   private static Exception              _connectionException;
+
    static {
 
       String instanceLocation = Platform.getInstanceLocation().getURL().getPath();
@@ -87,8 +89,10 @@ public class ExternalDatabase {
 
    /**
     * @return
+    *
+    * @throws SQLException
     */
-   public static boolean checkDatabaseExists() {
+   public static boolean checkDatabaseExists() throws SQLException {
 
       boolean isDbAvailable = false;
 
@@ -132,11 +136,11 @@ public class ExternalDatabase {
             }
          }
 
-      } catch (final SQLException e) {
-
-         TourLogManager.log_EXCEPTION_WithStacktrace("Connection failed or metadata unavailable", e); //$NON-NLS-1$
-
-         return false;
+//      } catch (final SQLException e) {
+//
+//         TourLogManager.log_EXCEPTION_WithStacktrace("Connection failed or metadata unavailable", e); //$NON-NLS-1$
+//
+//         return false;
       }
 
       if (isDbAvailable) {
@@ -151,6 +155,14 @@ public class ExternalDatabase {
 
          return false;
       }
+   }
+
+   public static Exception getConnectionException() {
+      return _connectionException;
+   }
+
+   public static String getConnectionUrl() {
+      return _connectionUrl_Concatenated;
    }
 
    /**
@@ -313,12 +325,16 @@ public class ExternalDatabase {
 // SET_FORMATTING_ON
    }
 
-   public static boolean testConnection() {
+   public static boolean testConnection(final boolean isDisplayLogging) {
 
       // set current config
       restoreState();
 
-      TourLogManager.log_TITLE("Testing external connection url: \"%s\"".formatted(_connectionUrl_Concatenated));
+      if (isDisplayLogging) {
+         TourLogManager.log_TITLE("Testing external connection url: \"%s\"".formatted(_connectionUrl_Concatenated));
+      }
+
+      _connectionException = null;
 
       try {
 
@@ -337,6 +353,12 @@ public class ExternalDatabase {
          }
 
       } catch (final Exception e) {
+
+         _connectionException = e;
+
+         if (isDisplayLogging == false) {
+            return false;
+         }
 
 // SET_FORMATTING_OFF
 

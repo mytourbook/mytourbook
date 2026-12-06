@@ -18,8 +18,6 @@ package net.tourbook.database;
 import net.tourbook.application.TourbookPlugin;
 import net.tourbook.common.UI;
 import net.tourbook.preferences.ITourbookPreferences;
-import net.tourbook.tour.TourLogManager;
-import net.tourbook.tour.TourLogManager.AutoOpenEvent;
 
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
@@ -28,9 +26,7 @@ import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.resource.JFaceResources;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.ModifyListener;
-import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.graphics.Font;
-import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
@@ -44,28 +40,25 @@ public class ExternalSqlConfigUI {
    /*
     * UI controls
     */
-   private Button _btnClearLog;
-   private Button _btnTestConnection;
+   private Label _lblDatabaseName;
+   private Label _lblConnectionUrl;
+   private Label _lblConnectionUrl_Protocol;
+   private Label _lblConnectionUrl_Parameter;
+   private Label _lblDatabaseUsername;
+   private Label _lblDatabasePassword;
+   private Label _lblJdbcDriver;
+   private Label _lblJarDownloadUrl;
 
-   private Label  _lblDatabaseName;
-   private Label  _lblConnectionUrl;
-   private Label  _lblConnectionUrl_Protocol;
-   private Label  _lblConnectionUrl_Parameter;
-   private Label  _lblDatabaseUsername;
-   private Label  _lblDatabasePassword;
-   private Label  _lblJdbcDriver;
-   private Label  _lblJarDownloadUrl;
+   private Text  _txtDatabaseName;
+   private Text  _txtConnectionUrl;
+   private Text  _txtConnectionUrl_Protocol;
+   private Text  _txtConnectionUrl_Parameter;
+   private Text  _txtDatabaseUsername;
+   private Text  _txtDatabasePassword;
+   private Text  _txtJdbcDriver;
+   private Text  _txtJarDownloadUrl;
 
-   private Text   _txtDatabaseName;
-   private Text   _txtConnectionUrl;
-   private Text   _txtConnectionUrl_Protocol;
-   private Text   _txtConnectionUrl_Parameter;
-   private Text   _txtDatabaseUsername;
-   private Text   _txtDatabasePassword;
-   private Text   _txtJdbcDriver;
-   private Text   _txtJarDownloadUrl;
-
-   private Font   _fontItalic;
+   private Font  _fontItalic;
 
    public ExternalSqlConfigUI(final Composite parent) {
 
@@ -86,16 +79,6 @@ public class ExternalSqlConfigUI {
       restoreState();
 
       enableControls();
-   }
-
-   private void actionTestConnection() {
-
-      saveState_ExternalDatabase();
-
-      // force to display the log view
-      TourLogManager.showLogView(AutoOpenEvent.EXCEPTION);
-
-      ExternalDatabase.testConnection();
    }
 
    private void createUI(final Composite parent, final int hIndent) {
@@ -189,23 +172,6 @@ public class ExternalSqlConfigUI {
             gdDefaultWidth.applyTo(_txtDatabasePassword);
          }
       }
-
-      final Composite containerActions = new Composite(parent, SWT.NONE);
-      gdGrabWidth.indent(hIndent, 20).grab(true, false).applyTo(containerActions);
-      GridLayoutFactory.fillDefaults().numColumns(2).applyTo(containerActions);
-      {
-         _btnTestConnection = new Button(containerActions, SWT.PUSH);
-         _btnTestConnection.setText("&Test Connection");
-         _btnTestConnection.setToolTipText("Test connection with the current configuration");
-         _btnTestConnection.addSelectionListener(SelectionListener.widgetSelectedAdapter(
-               selectionEvent -> actionTestConnection()));
-
-         _btnClearLog = new Button(containerActions, SWT.PUSH);
-         _btnClearLog.setText("Clear &Log");
-         _btnClearLog.setToolTipText("Clear tour log view");
-         _btnClearLog.addSelectionListener(SelectionListener.widgetSelectedAdapter(
-               selectionEvent -> TourLogManager.clear()));
-      }
    }
 
    private void enableControls() {
@@ -243,7 +209,7 @@ public class ExternalSqlConfigUI {
 // SET_FORMATTING_ON
    }
 
-   private void saveState_ExternalDatabase() {
+   public void saveState_ExternalDatabase() {
 
 // SET_FORMATTING_OFF
 
