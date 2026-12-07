@@ -71,7 +71,7 @@ public interface ISqlDialect {
 
    // --- Safe Metadata Helpers ---
 
-   default boolean tableExists(final Connection conn, final String tableName) throws SQLException {
+   default boolean isTableExists(final Connection conn, final String tableName) throws SQLException {
 
       final DatabaseMetaData meta = conn.getMetaData();
       final String[] candidates = {
@@ -89,17 +89,17 @@ public interface ISqlDialect {
       return false;
    }
 
-   default boolean columnExists(final Connection conn,
-                                final String tableName,
-                                final String columnName) throws SQLException {
+   default boolean isColumnExists(final Connection conn,
+                                  final String tableName,
+                                  final String columnName) throws SQLException {
 
       final DatabaseMetaData meta = conn.getMetaData();
-      
+
       final String[] tableCandidates = {
             tableName.toUpperCase(Locale.ROOT),
             tableName.toLowerCase(Locale.ROOT)
       };
-      
+
       final String[] colCandidates = {
             columnName.toUpperCase(Locale.ROOT),
             columnName.toLowerCase(Locale.ROOT)
@@ -114,8 +114,52 @@ public interface ISqlDialect {
             }
          }
       }
-      
+
       return false;
+   }
+   
+   /**
+    * @param conn
+    * @param tableName
+    * @param indexName
+    * 
+    * @return Returns <code>true</code> when the index name already exists
+    * 
+    * @throws SQLException
+    */
+   default boolean isIndexExistsByName(final Connection conn,
+                                       final String tableName,
+                                       final String indexName) throws SQLException {
+
+      final DatabaseMetaData meta = conn.getMetaData();
+      final String catalog = conn.getCatalog();
+
+      final String[] allTableCandidates = {
+            tableName.toUpperCase(Locale.ROOT),
+            tableName.toLowerCase(Locale.ROOT)
+      };
+
+      for (final String upperOrLowerTableName : allTableCandidates) {
+
+         try (ResultSet rs = meta.getIndexInfo(catalog, null, upperOrLowerTableName, false, false)) {
+
+            while (rs.next()) {
+
+               final String existingIndex = rs.getString("INDEX_NAME"); //$NON-NLS-1$
+
+               if (existingIndex != null && existingIndex.equalsIgnoreCase(indexName)) {
+                  return true;
+               }
+            }
+         }
+      }
+
+      return false;
+   }
+
+   default String renameIndexSql(final String table, final String oldIndex, final String newIndex) {
+      
+      return "ALTER INDEX " + oldIndex + " RENAME TO " + newIndex;
    }
 
    default void restartIdentityToCurrentMax(final Connection conn,

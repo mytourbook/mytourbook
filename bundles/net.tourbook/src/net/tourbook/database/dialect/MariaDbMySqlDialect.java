@@ -39,7 +39,12 @@ final class MariaDbMySqlDialect implements ISqlDialect {
 
    @Override
    public String varcharType(final int len) {
-      return "VARCHAR(" + len + ")";
+
+      if (len > 16000) {
+         return "MEDIUMTEXT"; //$NON-NLS-1$
+      }
+
+      return "VARCHAR(" + len + ")"; //$NON-NLS-1$ //$NON-NLS-2$
    }
 
    @Override
@@ -81,4 +86,10 @@ final class MariaDbMySqlDialect implements ISqlDialect {
    public String alterColumnTypeSql(final String table, final String col, final String newType) {
       return "ALTER TABLE " + table + " MODIFY COLUMN " + col + " " + newType;
    }
+
+   @Override
+   public String renameIndexSql(final String table, final String oldIndex, final String newIndex) {
+      return "ALTER TABLE " + table + " RENAME INDEX " + oldIndex + " TO " + newIndex;
+   }
+
 }

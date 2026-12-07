@@ -77,6 +77,15 @@ public final class CreateTableBuilder {
       return this;
    }
 
+   public CreateTableBuilder primaryKey(final String constraintName, final String... columnNames) {
+
+      _allDefinitions.add(new Definition(
+            "CONSTRAINT",
+            constraintName + " PRIMARY KEY (" + String.join(", ", columnNames) + ")"));
+
+      return this;
+   }
+
    public CreateTableBuilder primaryKeyIdentity(final String columnName, final String constraintName) {
 
       // Split identity column definition into columnName and type/modifiers for alignment

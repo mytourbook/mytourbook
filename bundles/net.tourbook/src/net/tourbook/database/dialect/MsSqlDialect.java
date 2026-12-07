@@ -39,9 +39,14 @@ final class MsSqlDialect implements ISqlDialect {
 
    @Override
    public String varcharType(final int len) {
-      return "NVARCHAR(" + len + ")";
-   }
 
+      if (len > 4000) {
+         return "NVARCHAR(MAX)"; //$NON-NLS-1$
+      }
+
+      return "NVARCHAR(" + len + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+   }
+   
    @Override
    public String doubleType() {
       return "FLOAT";
@@ -92,4 +97,10 @@ final class MsSqlDialect implements ISqlDialect {
    public String alterColumnTypeSql(final String table, final String col, final String newType) {
       return "ALTER TABLE " + table + " ALTER COLUMN " + col + " " + newType;
    }
+
+   @Override
+   public String renameIndexSql(final String table, final String oldIndex, final String newIndex) {
+      return "EXEC sp_rename '" + table + "." + oldIndex + "', '" + newIndex + "', 'INDEX'";
+   }
+
 }

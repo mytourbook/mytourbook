@@ -200,12 +200,6 @@ public class TourDatabase {
     */
    private static final int    DELAY_SPLASH_LOGGING                       = 500;
 
-   /**
-    * <b> !!! Table names are set to uppercase otherwise conn.getMetaData().getColumns() would not
-    * work !!! </b>
-    */
-   private static final String TABLE_SCHEMA                               = "USER";                                                  //$NON-NLS-1$
-
    static final String         TABLE_DB_VERSION_DESIGN                    = "DBVERSION";                                             //$NON-NLS-1$
    static final String         TABLE_DB_VERSION_DATA                      = "DB_VERSION_DATA";                                       //$NON-NLS-1$
 
@@ -465,7 +459,6 @@ public class TourDatabase {
 //   Largest negative   REAL         -1.175E-37
 
    public static final float  DEFAULT_FLOAT  = -1E+35f;
-   // This is Float.MIN_VALUE
    public static final double DEFAULT_DOUBLE = -1E+300;
 
 // private static final String SQL_LONG_MIN_VALUE;
@@ -586,51 +579,23 @@ public class TourDatabase {
                                                 final String tableName,
                                                 final String... allColumnNames) throws SQLException {
 
-         // an exception will be thrown when the index name is larger than the max which is 128 characters
-         final String joinedNames = String.join("__", allColumnNames); //        //$NON-NLS-1$
-         final String joinedSQLNames = String.join(", ", allColumnNames); //     //$NON-NLS-1$
+         // PostgreSQL max identifier length is 63 chars (MariaDB/MySQL: 64 chars)
+         final String joinedNames = String.join("__", allColumnNames); //$NON-NLS-1$
+         final String joinedSQLNames = String.join(", ", allColumnNames); //$NON-NLS-1$
 
-         final String indexName = tableName + "___" + joinedNames; //            //$NON-NLS-1$
+         final String indexName = tableName + "___" + joinedNames; //$NON-NLS-1$
 
-         if (isIndexAvailable(stmt.getConnection(), tableName, indexName)) {
+         if (_sqlDialect.isIndexExistsByName(stmt.getConnection(), tableName, indexName)) {
 
-            // index already exist -> nothing to do
-
+            // index already exists -> nothing to do
             return;
          }
 
          final String sql = UI.EMPTY_STRING
 
-               + "CREATE INDEX " + indexName //       //$NON-NLS-1$
-               + " ON " + tableName //                //$NON-NLS-1$
-               + " (" + joinedSQLNames + ")"; //      //$NON-NLS-1$ //$NON-NLS-2$
-
-         exec(stmt, sql);
-      }
-
-      /**
-       * @param stmt
-       * @param tableName
-       * @param indexAndColumnName
-       *
-       * @throws SQLException
-       */
-      private static void createIndex_Simple(final Statement stmt,
-                                             final String tableName,
-                                             final String indexAndColumnName) throws SQLException {
-
-         if (isIndexAvailable(stmt.getConnection(), tableName, indexAndColumnName)) {
-
-            // index already exist -> nothing to do
-
-            return;
-         }
-
-         final String sql = UI.EMPTY_STRING
-
-               + "CREATE INDEX " + indexAndColumnName //    //$NON-NLS-1$
-               + " ON " + tableName //                      //$NON-NLS-1$
-               + " (" + indexAndColumnName + ")"; //        //$NON-NLS-1$ //$NON-NLS-2$
+               + "CREATE INDEX " + indexName //$NON-NLS-1$
+               + " ON " + tableName //$NON-NLS-1$
+               + " (" + joinedSQLNames + ")"; //$NON-NLS-1$ //$NON-NLS-2$
 
          exec(stmt, sql);
       }
@@ -648,9 +613,9 @@ public class TourDatabase {
                                                     final String tableName,
                                                     final String columnName) throws SQLException {
 
-         final String combinedIndexName = tableName + "__" + columnName; //$NON-NLS-1$
+         final String indexName = tableName + "__" + columnName; //$NON-NLS-1$
 
-         if (isIndexAvailable(stmt.getConnection(), tableName, combinedIndexName)) {
+         if (_sqlDialect.isIndexExistsByName(stmt.getConnection(), tableName, indexName)) {
 
             // index already exist -> nothing to do
 
@@ -659,13 +624,12 @@ public class TourDatabase {
 
          final String sql = UI.EMPTY_STRING
 
-               + "CREATE INDEX " + combinedIndexName //     //$NON-NLS-1$
-               + " ON " + tableName //                      //$NON-NLS-1$
-               + " (" + columnName + ")"; //                //$NON-NLS-1$ //$NON-NLS-2$
+               + "CREATE INDEX " + indexName //    //$NON-NLS-1$
+               + " ON " + tableName //             //$NON-NLS-1$
+               + " (" + columnName + ")"; //       //$NON-NLS-1$ //$NON-NLS-2$
 
          exec(stmt, sql);
       }
-
    }
 
    private TourDatabase() {
@@ -2545,42 +2509,6 @@ public class TourDatabase {
       return returnValue[0];
    }
 
-   private static boolean isIndexAvailable(final Connection conn, final String table, final String columnName) {
-
-      try {
-
-         final String requestedIndexColumnName = columnName.toUpperCase();
-
-         final DatabaseMetaData meta = conn.getMetaData();
-         final ResultSet result = meta.getIndexInfo(null, TABLE_SCHEMA, table, false, false);
-
-         while (result.next()) {
-
-            final String dbIndexColumnName = result.getString("COLUMN_NAME"); //$NON-NLS-1$
-
-            if (requestedIndexColumnName.equals(dbIndexColumnName.toUpperCase())) {
-
-               return true;
-            }
-
-//            System.out.println("Table Indices\n");
-//            System.out.println(
-//
-//                  String.format(
-//                        "%-20s",
-//                        columnName
-//
-//                  ) //
-//            );
-         }
-
-      } catch (final SQLException e) {
-         UI.showSQLException(e);
-      }
-
-      return false;
-   }
-
    private static void loadAllDeviceSensors() {
 
       synchronized (DB_LOCK) {
@@ -3933,132 +3861,6 @@ public class TourDatabase {
       _propertyListeners.add(listener);
    }
 
-   /**
-    * Create index for {@link TourData} will dramatically improve performance *
-    * <p>
-    * since db version 5
-    *
-    * @param stmt
-    *
-    * @throws SQLException
-    */
-   private void createIndex_TourData_005(final Statement stmt) throws SQLException {
-
-      String sql;
-
-      /*
-       * CREATE INDEX YearMonth
-       */
-      sql = "CREATE INDEX YearMonth ON " + TABLE_TOUR_DATA + " (startYear, startMonth)"; //$NON-NLS-1$ //$NON-NLS-2$
-      exec(stmt, sql);
-
-      /*
-       * CREATE INDEX TourType
-       */
-      sql = "CREATE INDEX TourType ON " + TABLE_TOUR_DATA + " (" + KEY_TOUR_TYPE + ")"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      exec(stmt, sql);
-
-      /*
-       * CREATE INDEX TourPerson
-       */
-      sql = "CREATE INDEX TourPerson ON " + TABLE_TOUR_DATA + " (" + KEY_PERSON + ")"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      exec(stmt, sql);
-   }
-
-   /**
-    * Create index for {@link TourData} will dramatically improve performance *
-    * <p>
-    *
-    * @param stmt
-    *
-    * @throws SQLException
-    *
-    * @since db version 22
-    */
-   private void createIndex_TourData_022(final Statement stmt) throws SQLException {
-
-      String sql;
-
-      /*
-       * CREATE INDEX TourStartTime
-       */
-      sql = "CREATE INDEX TourStartTime ON " + TABLE_TOUR_DATA + " (TourStartTime)"; //$NON-NLS-1$ //$NON-NLS-2$
-      exec(stmt, sql);
-
-      /*
-       * CREATE INDEX TourEndTime
-       */
-      sql = "CREATE INDEX TourEndTime ON " + TABLE_TOUR_DATA + " (TourEndTime)"; //$NON-NLS-1$ //$NON-NLS-2$
-      exec(stmt, sql);
-   }
-
-   /**
-    * Create index for {@link TourData}. *
-    * <p>
-    *
-    * @param stmt
-    *
-    * @throws SQLException
-    *
-    * @since Db version 29
-    */
-   private void createIndex_TourData_029(final Statement stmt) throws SQLException {
-
-      String sql;
-
-      /*
-       * CREATE INDEX TourImportFileName
-       */
-      sql = "CREATE INDEX TourImportFileName ON " + TABLE_TOUR_DATA + " (TourImportFileName)"; //$NON-NLS-1$ //$NON-NLS-2$
-      exec(stmt, sql);
-   }
-
-   /**
-    * Create index for {@link TourData}. *
-    * <p>
-    *
-    * @param stmt
-    *
-    * @throws SQLException
-    *
-    * @since Db version 33
-    */
-   private void createIndex_TourData_033(final Statement stmt) throws SQLException {
-
-      String sql;
-
-      /*
-       * CREATE INDEX StartWeek
-       */
-      sql = "CREATE INDEX StartWeek ON " + TABLE_TOUR_DATA + " (StartWeek)"; //$NON-NLS-1$ //$NON-NLS-2$
-      exec(stmt, sql);
-
-      /*
-       * CREATE INDEX StartWeekYear
-       */
-      sql = "CREATE INDEX StartWeekYear ON " + TABLE_TOUR_DATA + " (StartWeekYear)"; //$NON-NLS-1$ //$NON-NLS-2$
-      exec(stmt, sql);
-   }
-
-   /**
-    * Create index for {@link TourData}. *
-    * <p>
-    *
-    * @param stmt
-    *
-    * @throws SQLException
-    *
-    * @since Db version 37
-    */
-   private void createIndex_TourData_037(final Statement stmt) throws SQLException {
-
-      /*
-       * CREATE INDEX HasGeoData
-       */
-      final String sql = "CREATE INDEX HasGeoData ON " + TABLE_TOUR_DATA + " (HasGeoData)"; //$NON-NLS-1$ //$NON-NLS-2$
-      exec(stmt, sql);
-   }
-
    private String createLog_DataUpdate(final int toVersion, final long startTime) {
 
       final long timeDiff = System.currentTimeMillis() - startTime;
@@ -4081,7 +3883,7 @@ public class TourDatabase {
    private void createTable_DbVersion_Data(final Statement stmt, final int initialVersionNumber) throws SQLException {
 
       // ensure table does not exist
-      if (_sqlDialect.tableExists(stmt.getConnection(), TABLE_DB_VERSION_DATA)) {
+      if (_sqlDialect.isTableExists(stmt.getConnection(), TABLE_DB_VERSION_DATA)) {
          return;
       }
 
@@ -4137,34 +3939,33 @@ public class TourDatabase {
     */
    private void createTable_DeviceSensor(final Statement stmt) throws SQLException {
 
-      exec(stmt, "CREATE TABLE " + TABLE_DEVICE_SENSOR + "   (                                  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_DEVICE_SENSOR, true)
+// SET_FORMATTING_OFF
 
-            // version 46 start
+      final String sql = new CreateTableBuilder(TABLE_DEVICE_SENSOR, _sqlDialect)
 
-            + "   SensorType           VARCHAR(" + DeviceSensor.DB_LENGTH_NAME + "),            " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   SensorName           VARCHAR(" + DeviceSensor.DB_LENGTH_NAME + "),            " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   Description          VARCHAR(" + DeviceSensor.DB_LENGTH_DESCRIPTION + "),     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   ManufacturerNumber   INTEGER,                                                 " + NL //$NON-NLS-1$
-            + "   ManufacturerName     VARCHAR(" + DeviceSensor.DB_LENGTH_NAME + "),            " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   ProductNumber        INTEGER,                                                 " + NL //$NON-NLS-1$
-            + "   ProductName          VARCHAR(" + DeviceSensor.DB_LENGTH_NAME + "),            " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   SerialNumber         VARCHAR(" + DeviceSensor.DB_LENGTH_NAME + "),            " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .primaryKeyIdentity(ENTITY_ID_DEVICE_SENSOR, TABLE_DEVICE_SENSOR + "_pk") //$NON-NLS-1$
 
-            // version 46 end
+            // version 46
+            .column("SensorType",         _sqlDialect.varcharType(DeviceSensor.DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("SensorName",         _sqlDialect.varcharType(DeviceSensor.DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Description",        _sqlDialect.varcharType(DeviceSensor.DB_LENGTH_DESCRIPTION)) //$NON-NLS-1$
+            .column("ManufacturerNumber", "INTEGER")                                                   //$NON-NLS-1$ //$NON-NLS-2$
+            .column("ManufacturerName",   _sqlDialect.varcharType(DeviceSensor.DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("ProductNumber",      "INTEGER")                                                   //$NON-NLS-1$ //$NON-NLS-2$
+            .column("ProductName",        _sqlDialect.varcharType(DeviceSensor.DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("SerialNumber",       _sqlDialect.varcharType(DeviceSensor.DB_LENGTH_NAME))        //$NON-NLS-1$
 
-            // version 59 start
+            // version 59
+            .column("DeviceType",         "SMALLINT DEFAULT -1")                                       //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DeviceName",         _sqlDialect.varcharType(DeviceSensor.DB_LENGTH_NAME))        //$NON-NLS-1$
 
-            + "   DeviceType           SMALLINT DEFAULT -1,                                     " + NL //$NON-NLS-1$
-            + "   DeviceName           VARCHAR(" + DeviceSensor.DB_LENGTH_NAME + ")             " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .build();
 
-            // version 59 end
+      exec(stmt, sql);
 
-            + ")" //                                                                                  //$NON-NLS-1$
-      );
+      SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR, "SerialNumber"); //$NON-NLS-1$
 
-      SQL.createIndex_Simple(stmt, TABLE_DEVICE_SENSOR, "SerialNumber"); //$NON-NLS-1$
+// SET_FORMATTING_ON
    }
 
    /**
@@ -4176,34 +3977,38 @@ public class TourDatabase {
     */
    private void createTable_DeviceSensorValues(final Statement stmt) throws SQLException {
 
-      exec(stmt, "CREATE TABLE " + TABLE_DEVICE_SENSOR_VALUE + "   (                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_DEVICE_SENSOR_VALUE, true)
+      final String dblDefaultMinus1 = _sqlDialect.doubleType() + " DEFAULT -1"; //$NON-NLS-1$
 
-            + "   " + KEY_TOUR + "           BIGINT,                                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   " + KEY_DEVICE_SENSOR + "  BIGINT,                                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+// SET_FORMATTING_OFF
 
-            // version 46 start
+      final String sql = new CreateTableBuilder(TABLE_DEVICE_SENSOR_VALUE, _sqlDialect)
 
-            + "   TourStartTime              BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-            + "   TourEndTime                BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
+            .primaryKeyIdentity(ENTITY_ID_DEVICE_SENSOR_VALUE, TABLE_DEVICE_SENSOR_VALUE + "_pk") //$NON-NLS-1$
 
-            + "   BatteryLevel_Start         SMALLINT DEFAULT -1,                      " + NL //$NON-NLS-1$
-            + "   BatteryLevel_End           SMALLINT DEFAULT -1,                      " + NL //$NON-NLS-1$
+            .column(KEY_TOUR,               "BIGINT")                //$NON-NLS-1$
+            .column(KEY_DEVICE_SENSOR,      "BIGINT")                //$NON-NLS-1$
 
-            + "   BatteryStatus_Start        SMALLINT DEFAULT -1,                      " + NL //$NON-NLS-1$
-            + "   BatteryStatus_End          SMALLINT DEFAULT -1,                      " + NL //$NON-NLS-1$
+            // version 46
+            .column("TourStartTime",        "BIGINT DEFAULT 0")      //$NON-NLS-1$ //$NON-NLS-2$
+            .column("TourEndTime",          "BIGINT DEFAULT 0")      //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   BatteryVoltage_Start       FLOAT DEFAULT -1,                         " + NL //$NON-NLS-1$
-            + "   BatteryVoltage_End         FLOAT DEFAULT -1                          " + NL //$NON-NLS-1$
+            .column("BatteryLevel_Start",   "SMALLINT DEFAULT -1")   //$NON-NLS-1$ //$NON-NLS-2$
+            .column("BatteryLevel_End",     "SMALLINT DEFAULT -1")   //$NON-NLS-1$ //$NON-NLS-2$
 
-            // version 46 end
+            .column("BatteryStatus_Start",  "SMALLINT DEFAULT -1")   //$NON-NLS-1$ //$NON-NLS-2$
+            .column("BatteryStatus_End",    "SMALLINT DEFAULT -1")   //$NON-NLS-1$ //$NON-NLS-2$
 
-            + ")" //                                                                          //$NON-NLS-1$
-      );
+            .column("BatteryVoltage_Start", dblDefaultMinus1)        //$NON-NLS-1$
+            .column("BatteryVoltage_End",   dblDefaultMinus1)        //$NON-NLS-1$
+
+            .build();
+
+      exec(stmt, sql);
 
       SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR_VALUE, KEY_TOUR);
       SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR_VALUE, "TourStartTime"); //$NON-NLS-1$
+
+// SET_FORMATTING_ON
    }
 
    /**
@@ -4215,78 +4020,69 @@ public class TourDatabase {
     */
    private void createTable_Equipment(final Statement stmt) throws SQLException {
 
-      exec(stmt,
+// SET_FORMATTING_OFF
 
-            "CREATE TABLE " + TABLE_EQUIPMENT + "   (                                     " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String boolDefaultFalse = _sqlDialect.booleanType() + " DEFAULT " + _sqlDialect.booleanDefault(false); //$NON-NLS-1$
+      final String dblDefault0      = _sqlDialect.doubleType()  + " DEFAULT 0";                                    //$NON-NLS-1$
 
-                  + SQL.createField_EntityId(ENTITY_ID_EQUIPMENT, true)
+      final String sqlEquipment = new CreateTableBuilder(TABLE_EQUIPMENT, _sqlDialect)
 
-                  + "   Brand                   VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   Model                   VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   Type                    VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .primaryKeyIdentity(ENTITY_ID_EQUIPMENT, TABLE_EQUIPMENT + "_pk")           //$NON-NLS-1$
 
-                  + "   Description             VARCHAR(" + DB_LENGTH_DESCRIPTION + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   ImageFilePath           VARCHAR(" + DB_LENGTH_FILE_PATH + "),     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   UrlAddress              VARCHAR(" + DB_LENGTH_URL_ADDRESS + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("Brand",            _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Model",            _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Type",             _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
 
-                  + "   DistanceFirstUse        FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
-                  + "   Price                   FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
-                  + "   PriceUnit               VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   Size                    VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   Weight                  FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
+            .column("Description",      _sqlDialect.varcharType(DB_LENGTH_DESCRIPTION)) //$NON-NLS-1$
+            .column("ImageFilePath",    _sqlDialect.varcharType(DB_LENGTH_FILE_PATH))   //$NON-NLS-1$
+            .column("UrlAddress",       _sqlDialect.varcharType(DB_LENGTH_URL_ADDRESS)) //$NON-NLS-1$
 
-                  + "   IsCollate               BOOLEAN DEFAULT FALSE,                    " + NL //$NON-NLS-1$
-                  + "   ExpandType              INTEGER,                                  " + NL //$NON-NLS-1$
+            .column("DistanceFirstUse", dblDefault0)                                    //$NON-NLS-1$
+            .column("Price",            dblDefault0)                                    //$NON-NLS-1$
+            .column("PriceUnit",        _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Size",             _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Weight",           dblDefault0)                                    //$NON-NLS-1$
 
-                  + "   DateUsed                BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   DateBuilt               BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   DateRetired             BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   DateCollateFrom         BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   DateCollateUntil        BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
+            .column("IsCollate",        boolDefaultFalse)                               //$NON-NLS-1$
+            .column("ExpandType",       "INTEGER")                                      //$NON-NLS-1$ //$NON-NLS-2$
 
-                  // version 61 start
+            .column("DateUsed",         "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DateBuilt",        "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DateRetired",      "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DateCollateFrom",  "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DateCollateUntil", "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
 
-                  + "   IsRetired               BOOLEAN DEFAULT FALSE,                    " + NL //$NON-NLS-1$
-                  + "   PurchaseLocation        VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   WeightUnit              SMALLINT DEFAULT 0,                       " + NL //$NON-NLS-1$
+            // version 61
+            .column("IsRetired",        boolDefaultFalse)                               //$NON-NLS-1$
+            .column("PurchaseLocation", _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("WeightUnit",       "SMALLINT DEFAULT 0")                           //$NON-NLS-1$ //$NON-NLS-2$
 
-                  // version 61 end
+            // version 62
+            .column("DatePurchased",    "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("InitialValue",     dblDefault0)                                    //$NON-NLS-1$
+            .column("InitialValueUnit", _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
 
-                  // version 62 start
+            .build();
 
-                  + "   DatePurchased           BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   InitialValue            FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
-                  + "   InitialValueUnit        VARCHAR(" + DB_LENGTH_NAME + ")          	" + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-                  // version 62 end
-
-                  + ")" //                                                                       //$NON-NLS-1$
-      );
+      exec(stmt, sqlEquipment);
 
       /**
        * Create table: TOURDATA_Equipment
        */
-      exec(stmt,
+      final String fkName = "fk_" + JOINTABLE__TOURDATA__EQUIPMENT + "_" + KEY_TOUR; //$NON-NLS-1$ //$NON-NLS-2$
 
-            "CREATE TABLE " + JOINTABLE__TOURDATA__EQUIPMENT + "   (                      " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String sqlJoinTourEquipment = new CreateTableBuilder(JOINTABLE__TOURDATA__EQUIPMENT, _sqlDialect)
 
-                  + "   " + KEY_EQUIPMENT + "   BIGINT NOT NULL,                          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   " + KEY_TOUR + "        BIGINT NOT NULL                           " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column(KEY_EQUIPMENT, "BIGINT NOT NULL") //$NON-NLS-1$
+            .column(KEY_TOUR,      "BIGINT NOT NULL") //$NON-NLS-1$
 
-                  + ")"); //$NON-NLS-1$
+            .foreignKey(fkName, KEY_TOUR, TABLE_TOUR_DATA, ENTITY_ID_TOUR, null)
 
-      // Add Constraint
-      final String fkName = "fk_" + JOINTABLE__TOURDATA__EQUIPMENT + "_" + KEY_TOUR; //          //$NON-NLS-1$ //$NON-NLS-2$
+            .build();
 
-      exec(stmt,
+      exec(stmt, sqlJoinTourEquipment);
 
-            "ALTER TABLE " + JOINTABLE__TOURDATA__EQUIPMENT + "                           " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   ADD CONSTRAINT " + fkName + "                                     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   FOREIGN KEY (" + KEY_TOUR + ")                                    " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   REFERENCES " + TABLE_TOUR_DATA + " (" + ENTITY_ID_TOUR + ")       " + NL //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      );
-
-      // Create index "TOURDATA_Equipment"
+      // Create index "TOURDATA_Equipment___Equipment_EquipmentID__TourData_TourID" (60 chars -> within 63-char limit)
       SQL.createIndex_Composite(stmt,
 
             JOINTABLE__TOURDATA__EQUIPMENT,
@@ -4295,12 +4091,15 @@ public class TourDatabase {
             KEY_TOUR);
 
       // Create indices "Equipment__..."
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "IsCollate"); //            //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateUsed"); //             //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateFrom"); //      //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateUntil"); //     //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "Type"); //                 //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "IsCollate");        //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateUsed");         //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateFrom");  //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateUntil"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "Type");             //$NON-NLS-1$
+
+// SET_FORMATTING_ON
    }
+
 
    /**
     * Create table {@link #TABLE_EQUIPMENT_PART}
@@ -4311,73 +4110,74 @@ public class TourDatabase {
     */
    private void createTable_EquipmentPart(final Statement stmt) throws SQLException {
 
-      exec(stmt,
+// SET_FORMATTING_OFF
 
-            "CREATE TABLE " + TABLE_EQUIPMENT_PART + "   (                                " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String boolDefaultTrue  = _sqlDialect.booleanType() + " DEFAULT " + _sqlDialect.booleanDefault(true);  //$NON-NLS-1$
+      final String boolDefaultFalse = _sqlDialect.booleanType() + " DEFAULT " + _sqlDialect.booleanDefault(false); //$NON-NLS-1$
+      final String dblDefault0      = _sqlDialect.doubleType()  + " DEFAULT 0";                                    //$NON-NLS-1$
 
-                  + SQL.createField_EntityId(ENTITY_ID_EQUIPMENT_PART, true)
+      final String sql = new CreateTableBuilder(TABLE_EQUIPMENT_PART, _sqlDialect)
 
-                  + "   " + KEY_EQUIPMENT + "   BIGINT,                                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .primaryKeyIdentity(ENTITY_ID_EQUIPMENT_PART, TABLE_EQUIPMENT_PART + "_pk") //$NON-NLS-1$
 
-                  + "   ItemType                SMALLINT DEFAULT 0,                       " + NL //$NON-NLS-1$
-                  + "   ExpandType              SMALLINT DEFAULT 0,                       " + NL //$NON-NLS-1$
+            .column(KEY_EQUIPMENT,      "BIGINT")                                       //$NON-NLS-1$
 
-                  + "   Brand                   VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   Model                   VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   Type                    VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("ItemType",         "SMALLINT DEFAULT 0")                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("ExpandType",       "SMALLINT DEFAULT 0")                           //$NON-NLS-1$ //$NON-NLS-2$
 
-                  + "   Name                    VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   Company                 VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("Brand",            _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Model",            _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Type",             _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
 
-                  + "   Description             VARCHAR(" + DB_LENGTH_DESCRIPTION + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   ImageFilePath           VARCHAR(" + DB_LENGTH_FILE_PATH + "),     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   UrlAddress              VARCHAR(" + DB_LENGTH_URL_ADDRESS + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("Name",             _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Company",          _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
 
-                  + "   DistanceFirstUse        FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
-                  + "   Price                   FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
-                  + "   PriceUnit               VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   Size                    VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   Weight                  FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
+            .column("Description",      _sqlDialect.varcharType(DB_LENGTH_DESCRIPTION)) //$NON-NLS-1$
+            .column("ImageFilePath",    _sqlDialect.varcharType(DB_LENGTH_FILE_PATH))   //$NON-NLS-1$
+            .column("UrlAddress",       _sqlDialect.varcharType(DB_LENGTH_URL_ADDRESS)) //$NON-NLS-1$
 
-                  + "   IsCollate               BOOLEAN DEFAULT TRUE,                     " + NL //$NON-NLS-1$
-                  + "   CollateBetween          SMALLINT DEFAULT 0,                       " + NL //$NON-NLS-1$
+            .column("DistanceFirstUse", dblDefault0)                                    //$NON-NLS-1$
+            .column("Price",            dblDefault0)                                    //$NON-NLS-1$
+            .column("PriceUnit",        _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Size",             _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("Weight",           dblDefault0)                                    //$NON-NLS-1$
 
-                  + "   DateUsed                BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   DateBuilt               BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   DateRetired             BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   DateCollateFrom         BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   DateCollateUntil        BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
+            .column("IsCollate",        boolDefaultTrue)                                //$NON-NLS-1$
+            .column("CollateBetween",   "SMALLINT DEFAULT 0")                           //$NON-NLS-1$ //$NON-NLS-2$
 
-                  // version 61 start
+            .column("DateUsed",         "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DateBuilt",        "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DateRetired",      "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DateCollateFrom",  "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DateCollateUntil", "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
 
-                  + "   IsRetired               BOOLEAN DEFAULT FALSE,                    " + NL //$NON-NLS-1$
-                  + "   PurchaseLocation        VARCHAR(" + DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   WeightUnit              SMALLINT DEFAULT 0,                       " + NL //$NON-NLS-1$
+            // version 61
+            .column("IsRetired",        boolDefaultFalse)                               //$NON-NLS-1$
+            .column("PurchaseLocation", _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("WeightUnit",       "SMALLINT DEFAULT 0")                           //$NON-NLS-1$ //$NON-NLS-2$
 
-                  // version 61 end
+            // version 62
+            .column("DatePurchased",    "BIGINT DEFAULT 0")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("InitialValue",     dblDefault0)                                    //$NON-NLS-1$
+            .column("InitialValueUnit", _sqlDialect.varcharType(DB_LENGTH_NAME))        //$NON-NLS-1$
 
-                  // version 62 start
+            .build();
 
-                  + "   DatePurchased           BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-                  + "   InitialValue            FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
-                  + "   InitialValueUnit        VARCHAR(" + DB_LENGTH_NAME + ")           " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-                  // version 62 end
-
-                  + ")" //                                                                       //$NON-NLS-1$
-      );
+      exec(stmt, sql);
 
       // Create indices "EquipmentPart__..."
       SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, KEY_EQUIPMENT);
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "PartID"); //             //$NON-NLS-1$
 
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "IsCollate"); //          //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "ItemType"); //           //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateUsed"); //           //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateFrom"); //    //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateUntil"); //   //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "Type"); //               //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "IsCollate");        //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "ItemType");         //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateUsed");         //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateFrom");  //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateUntil"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "Type");             //$NON-NLS-1$
+
+// SET_FORMATTING_ON
    }
+
 
    /**
     * Create table {@link #TABLE_TOUR_BEVERAGE_CONTAINER} for {@link TourBeverageContainer}.
@@ -4388,28 +4188,25 @@ public class TourDatabase {
     */
    private void createTable_TourBeverageContainer(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourBeverageContainer
-       */
+// SET_FORMATTING_OFF
 
-      exec(stmt,
-            "CREATE TABLE " + TABLE_TOUR_BEVERAGE_CONTAINER + "   (                             " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String sql = new CreateTableBuilder(TABLE_TOUR_BEVERAGE_CONTAINER, _sqlDialect)
 
-                  + SQL.createField_EntityId(ENTITY_ID_BEVERAGECONTAINER, true)
+            .primaryKeyIdentity(ENTITY_ID_BEVERAGECONTAINER, TABLE_TOUR_BEVERAGE_CONTAINER + "_pk") //$NON-NLS-1$
 
-                  // Version 55 - begin
+            // Version 55
+            .column("name",     _sqlDialect.varcharType(TourBeverageContainer.DB_LENGTH_NAME)) //$NON-NLS-1$
+            .column("capacity", _sqlDialect.doubleType())                                      //$NON-NLS-1$
 
-                  + "   name                VARCHAR(" + TourBeverageContainer.DB_LENGTH_NAME + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .build();
 
-                  + "   capacity            FLOAT                                                       " + NL //$NON-NLS-1$
+      exec(stmt, sql);
 
-                  // Version 55 - end
-
-                  + ")"); //$NON-NLS-1$
+// SET_FORMATTING_ON
    }
 
    /**
-    * create table {@link #TABLE_TOUR_BIKE}
+    * Create table {@link #TABLE_TOUR_BIKE}
     *
     * @param stmt
     *
@@ -4417,24 +4214,28 @@ public class TourDatabase {
     */
    private void createTable_TourBike(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourBike
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_BIKE + "   (                             " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_BIKE, true)
+// SET_FORMATTING_OFF
 
-            + "   Name                       VARCHAR(" + TourBike.DB_LENGTH_NAME + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   Weight                     FLOAT,                                    " + NL //$NON-NLS-1$ // kg
-            + "   TypeId                     INTEGER,                                  " + NL //$NON-NLS-1$
-            + "   FrontTyreId                INTEGER,                                  " + NL //$NON-NLS-1$
-            + "   RearTyreId                 INTEGER                                   " + NL //$NON-NLS-1$
+      final String sql = new CreateTableBuilder(TABLE_TOUR_BIKE, _sqlDialect)
 
-            + ")");//$NON-NLS-1$
+            .primaryKeyIdentity(ENTITY_ID_BIKE, TABLE_TOUR_BIKE + "_pk") //$NON-NLS-1$
+
+            .column("Name",        _sqlDialect.varcharType(TourBike.DB_LENGTH_NAME)) //$NON-NLS-1$
+            .column("Weight",      _sqlDialect.doubleType())                         //$NON-NLS-1$ // kg
+            .column("TypeId",      "INTEGER")                                        //$NON-NLS-1$ //$NON-NLS-2$
+            .column("FrontTyreId", "INTEGER")                                        //$NON-NLS-1$ //$NON-NLS-2$
+            .column("RearTyreId",  "INTEGER")                                        //$NON-NLS-1$ //$NON-NLS-2$
+
+            .build();
+
+      exec(stmt, sql);
+
+// SET_FORMATTING_ON
    }
 
+
    /**
-    * create table {@link #TABLE_TOUR_COMPARED}
+    * Create table {@link #TABLE_TOUR_COMPARED}
     *
     * @param stmt
     *
@@ -4442,51 +4243,45 @@ public class TourDatabase {
     */
    private void createTable_TourCompared(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourCompared
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_COMPARED + "   (                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_COMPARED, true)
+// SET_FORMATTING_OFF
 
-            + "   RefTourId                  BIGINT,                                   " + NL //$NON-NLS-1$
-            + "   TourId                     BIGINT,                                   " + NL //$NON-NLS-1$
 
-            + "   StartIndex                 INTEGER NOT NULL,                         " + NL //$NON-NLS-1$
-            + "   EndIndex                   INTEGER NOT NULL,                         " + NL //$NON-NLS-1$
-            + "   TourDate                   DATE NOT NULL,                            " + NL //$NON-NLS-1$
-            + "   StartYear                  INTEGER NOT NULL,                         " + NL //$NON-NLS-1$
-            + "   TourSpeed                  FLOAT,                                    " + NL //$NON-NLS-1$
+      final String dbl         = _sqlDialect.doubleType();
+      final String dblDefault0 = dbl + " DEFAULT 0"; //$NON-NLS-1$
 
-            // version 28 start
+      final String sql = new CreateTableBuilder(TABLE_TOUR_COMPARED, _sqlDialect)
 
-            + "   AvgPulse                   FLOAT,                                    " + NL //$NON-NLS-1$
+            .primaryKeyIdentity(ENTITY_ID_COMPARED, TABLE_TOUR_COMPARED + "_pk") //$NON-NLS-1$
 
-            // version 28 end ---------
+            .column("RefTourId",              "BIGINT")           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("TourId",                 "BIGINT")           //$NON-NLS-1$ //$NON-NLS-2$
 
-            // version 40 start
-//
-// RENAMED FIELD - from "tourRecordingTime"
-//
-            + "   tourDeviceTime_Elapsed     INTEGER     DEFAULT 0,                    " + NL //$NON-NLS-1$
+            .column("StartIndex",             "INTEGER NOT NULL") //$NON-NLS-1$ //$NON-NLS-2$
+            .column("EndIndex",               "INTEGER NOT NULL") //$NON-NLS-1$ //$NON-NLS-2$
+            .column("TourDate",               "DATE NOT NULL")    //$NON-NLS-1$ //$NON-NLS-2$
+            .column("StartYear",              "INTEGER NOT NULL") //$NON-NLS-1$ //$NON-NLS-2$
+            .column("TourSpeed",              dbl)                //$NON-NLS-1$
 
-            // version 40 end ---------
+            // version 28
+            .column("AvgPulse",               dbl)                //$NON-NLS-1$
 
-            // version 50 start
+            // version 40 - RENAMED FIELD from "tourRecordingTime"
+            .column("tourDeviceTime_Elapsed", "INTEGER DEFAULT 0") //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   AvgAltimeter               FLOAT       DEFAULT 0,                    " + NL //$NON-NLS-1$
-            + "   MaxPulse                   FLOAT       DEFAULT 0,                    " + NL //$NON-NLS-1$
+            // version 50
+            .column("AvgAltimeter",           dblDefault0)        //$NON-NLS-1$
+            .column("MaxPulse",               dblDefault0)        //$NON-NLS-1$
 
-            // version 50 end ---------
+            // version 51
+            .column("TourPace",               dblDefault0)        //$NON-NLS-1$
 
-            // version 51 start
+            .build();
 
-            + "   TourPace                   FLOAT       DEFAULT 0                     " + NL //$NON-NLS-1$
+      exec(stmt, sql);
 
-            // version 51 end ---------
-
-            + ")"); //$NON-NLS-1$
+// SET_FORMATTING_ON
    }
+
 
    /**
     * Create table {@link #TABLE_TOUR_DATA}
@@ -4507,89 +4302,104 @@ public class TourDatabase {
 
             .primaryKeyIdentity(ENTITY_ID_TOUR, ENTITY_ID_TOUR + "_pk")
 
+            .column(KEY_PERSON,                                 "BIGINT")
+            .column(KEY_TOUR_TYPE,                              "BIGINT")
+            .column(KEY_BIKE,                                   "BIGINT")
+
             .column("StartYear",                                "SMALLINT NOT NULL")
             .column("StartMonth",                               "SMALLINT NOT NULL")
             .column("StartDay",                                 "SMALLINT NOT NULL")
             .column("StartHour",                                "SMALLINT NOT NULL")
             .column("StartMinute",                              "SMALLINT NOT NULL")
+            .column("startSecond",                              "SMALLINT DEFAULT 0")
             .column("StartWeek",                                "SMALLINT NOT NULL")
-            .column("StartDistance",                            "INTEGER NOT NULL")
-            .column("Distance",                                 "INTEGER NOT NULL")
-            .column("StartAltitude",                            "SMALLINT NOT NULL")
-            .column("StartPulse",                               "SMALLINT NOT NULL")
-            .column("DpTolerance",                              "SMALLINT NOT NULL")
-            .column("TourDistance",                             "INTEGER NOT NULL")
+            .column("startWeekYear",                            "SMALLINT DEFAULT 1977")
 
+            .column("TourStartTime",                            "BIGINT DEFAULT 0")
+            .column("TourEndTime",                              "BIGINT DEFAULT 0")
+            .column("TimeZoneId",                               _sqlDialect.varcharType(TourData.DB_LENGTH_TIME_ZONE_ID))
+            .column("TourComputedTime_Moving",                  "BIGINT DEFAULT 0")
+            .column("TourDeviceTime_Elapsed",                   "BIGINT DEFAULT 0")
+            .column("tourDeviceTime_Recorded",                  "BIGINT")
+            .column("tourDeviceTime_Paused",                    "BIGINT")
+
+            .column("DateTimeCreated",                          "BIGINT DEFAULT 0")
+            .column("DateTimeModified",                         "BIGINT DEFAULT 0")
+
+            .column("tourLocationStart_LocationID",             "BIGINT")
+            .column("tourLocationEnd_LocationID",               "BIGINT")
+
+            .column("Distance",                                 "INTEGER NOT NULL")
+            .column("StartDistance",                            "INTEGER NOT NULL")
+            .column("TourDistance",                             "INTEGER NOT NULL")
+            .column("isDistanceFromSensor",                     "SMALLINT DEFAULT 0")
+
+            .column("StartAltitude",                            "SMALLINT NOT NULL")
             .column("tourAltUp",                                "INTEGER NOT NULL")
             .column("tourAltDown",                              "INTEGER NOT NULL")
+            .column("DpTolerance",                              "SMALLINT NOT NULL")
 
-            .column("deviceTourType",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_TOUR_TYPE))
-            .column("devicePluginId",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_PLUGIN_ID))
+            .column("avgAltitudeChange",                        "INTEGER DEFAULT 0")
+            .column("avgCadence",                               dblDefault0)
+            .column("avgPulse",                                 dblDefault0)
+            .column("maxAltitude",                              dblDefault0)
+            .column("maxPulse",                                 dblDefault0)
+            .column("maxPace",                                  dblDefault0)
+            .column("maxSpeed",                                 dbl)
 
+            .column("calories",                                 "INTEGER")
+            .column("bodyWeight",                               dbl)
+            .column("bodyFat",                                  dbl)
+
+            .column("tourTitle",                                _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_TITLE))
+            .column("tourDescription",                          _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_DESCRIPTION_V10))
+            .column("tourStartPlace",                           _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_START_PLACE_V52))
+            .column("tourEndPlace",                             _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_END_PLACE_V52))
+            .column("TourImportFileName",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_NAME))
+            .column("tourImportFilePath",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_PATH))
+
+            .column("numberOfTimeSlices",                       "INTEGER DEFAULT 0")
+            .column("hasGeoData",                               boolDefaultFalse)
+
+            .column("numberOfPhotos",                           "INTEGER DEFAULT 0")
+            .column("photoTimeAdjustment",                      "INTEGER DEFAULT 0")
+
+            .column("frontShiftCount",                          "INTEGER DEFAULT 0")
+            .column("rearShiftCount",                           "INTEGER DEFAULT 0")
+
+            .column("DeviceAvgSpeed",                           dblDefault0)
             .column("deviceTravelTime",                         "BIGINT NOT NULL")
             .column("deviceDistance",                           "INTEGER NOT NULL")
             .column("deviceWheel",                              "INTEGER NOT NULL")
             .column("deviceWeight",                             "INTEGER NOT NULL")
             .column("deviceTotalUp",                            "INTEGER NOT NULL")
             .column("deviceTotalDown",                          "INTEGER NOT NULL")
-
-            // version 3
             .column("deviceMode",                               "SMALLINT")
             .column("deviceTimeInterval",                       "SMALLINT")
-
-            // version 4
-            .column("maxSpeed",                                 dbl)
-            .column("tourTitle",                                _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_TITLE))
-            .column("tourDescription",                          _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_DESCRIPTION_V10))
-            .column("tourStartPlace",                           _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_START_PLACE_V52))
-            .column("tourEndPlace",                             _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_END_PLACE_V52))
-            .column("calories",                                 "INTEGER")
-            .column("bodyWeight",                               dbl)
-            .column(KEY_BIKE,                                   "BIGINT")
             .column("devicePluginName",                         _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_PLUGIN_NAME))
             .column("deviceModeName",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_MODE_NAME))
-
-            .column(KEY_TOUR_TYPE,                              "BIGINT")
-            .column(KEY_PERSON,                                 "BIGINT")
-
-            // version 6
-            .column("tourImportFilePath",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_PATH))
-
-            // version 7
-            .column("mergeSourceTourId",                        "BIGINT")
-            .column("mergeTargetTourId",                        "BIGINT")
-            .column("mergedTourTimeOffset",                     "INTEGER DEFAULT 0")
-            .column("mergedAltitudeOffset",                     "INTEGER DEFAULT 0")
-            .column("startSecond",                              "SMALLINT DEFAULT 0")
-
-            // version 8
-            .column("weather_Wind_Direction",                   "INTEGER DEFAULT -1")
-            .column("weather_Wind_Speed",                       "INTEGER DEFAULT 0")
-            .column("weather_Clouds",                           _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_CLOUDS))
-            .column("restPulse",                                "INTEGER DEFAULT 0")
-            .column("isDistanceFromSensor",                     "SMALLINT DEFAULT 0")
-
-            // version 9
-            .column("startWeekYear",                            "SMALLINT DEFAULT 1977")
-
-            // version 11
-            .column("DateTimeCreated",                          "BIGINT DEFAULT 0")
-            .column("DateTimeModified",                         "BIGINT DEFAULT 0")
-
-            // version 12
-            .column("IsPulseSensorPresent",                     "INTEGER DEFAULT 0")
-            .column("IsPowerSensorPresent",                     "INTEGER DEFAULT 0")
-            .column("DeviceAvgSpeed",                           dblDefault0)
             .column("DeviceFirmwareVersion",                    _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_FIRMWARE_VERSION))
+            .column("devicePluginId",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_PLUGIN_ID))
+            .column("deviceTourType",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_TOUR_TYPE))
 
-            // version 13
-            .column("TemperatureScale",                         "INTEGER DEFAULT 1")
-            .column("Weather",                                  _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_V48))
+            .column("CadenceMultiplier",                        dbl + " DEFAULT 1.0")
+            .column("cadenceZone_SlowTime",                     "INTEGER DEFAULT 0")
+            .column("cadenceZone_FastTime",                     "INTEGER DEFAULT 0")
+            .column("cadenceZones_DelimiterValue",              "INTEGER DEFAULT 0")
 
-            // version 14
-            .column("ConconiDeflection",                        "INTEGER DEFAULT 0")
+            .column("IsPowerSensorPresent",                     "INTEGER DEFAULT 0")
+            .column("IsPulseSensorPresent",                     "INTEGER DEFAULT 0")
+            .column("IsStrideSensorPresent",                    "INTEGER DEFAULT 0")
 
-            // version 17
+            .column("Battery_Percentage_Start",                 "SMALLINT DEFAULT -1")
+            .column("Battery_Percentage_End",                   "SMALLINT DEFAULT -1")
+
+            .column("poolLength",                               "INTEGER DEFAULT 0")
+            .column("numberOfPassedVehicles",                   "INTEGER DEFAULT 0")
+            .column("nutrition_TotalCarbohydrates",             dblDefault0)
+
+            .column("StartPulse",                               "SMALLINT NOT NULL")
+            .column("restPulse",                                "INTEGER DEFAULT 0")
             .column("hrZone0",                                  "INTEGER DEFAULT -1")
             .column("hrZone1",                                  "INTEGER DEFAULT -1")
             .column("hrZone2",                                  "INTEGER DEFAULT -1")
@@ -4600,39 +4410,32 @@ public class TourDatabase {
             .column("hrZone7",                                  "INTEGER DEFAULT -1")
             .column("hrZone8",                                  "INTEGER DEFAULT -1")
             .column("hrZone9",                                  "INTEGER DEFAULT -1")
-
-            // version 18
             .column("NumberOfHrZones",                          "INTEGER DEFAULT 0")
+            .column("ConconiDeflection",                        "INTEGER DEFAULT 0")
 
-            // version 21
-            .column("maxAltitude",                              dblDefault0)
-            .column("maxPulse",                                 dblDefault0)
-            .column("avgPulse",                                 dblDefault0)
-            .column("avgCadence",                               dblDefault0)
+            .column("isWeatherDataFromProvider",                boolDefaultFalse)
+            .column("TemperatureScale",                         "INTEGER DEFAULT 1")
+            .column("weather_Wind_Direction",                   "INTEGER DEFAULT -1")
+            .column("weather_Wind_Speed",                       "INTEGER DEFAULT 0")
+            .column("weather_Humidity",                         "SMALLINT DEFAULT 0")
+            .column("weather_Precipitation",                    dblDefault0)
+            .column("weather_Pressure",                         dblDefault0)
+            .column("weather_Temperature_Average",              dblDefault0)
             .column("weather_Temperature_Average_Device",       dblDefault0)
+            .column("weather_Temperature_Min",                  dblDefault0)
+            .column("weather_Temperature_Max",                  dblDefault0)
+            .column("weather_Temperature_Min_Device",           dblDefault0)
+            .column("weather_Temperature_Max_Device",           dblDefault0)
+            .column("weather_Temperature_WindChill",            dblDefault0)
+            .column("weather_Snowfall",                         dblDefault0)
+            .column("Weather",                                  _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_V48))
+            .column("weather_Clouds",                           _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_CLOUDS))
+            .column("weather_AirQuality",                       _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_AIRQUALITY))
 
-            // version 22 - 12.12
-            .column("TourStartTime",                            "BIGINT DEFAULT 0")
-            .column("TourEndTime",                              "BIGINT DEFAULT 0")
-            .column("TourDeviceTime_Elapsed",                   "BIGINT DEFAULT 0")
-            .column("TourComputedTime_Moving",                  "BIGINT DEFAULT 0")
-
-            // version 23 - 13.2
-            .column("numberOfTimeSlices",                       "INTEGER DEFAULT 0")
-            .column("numberOfPhotos",                           "INTEGER DEFAULT 0")
-            .column("photoTimeAdjustment",                      "INTEGER DEFAULT 0")
-
-            // version 27 - 15.5
-            .column("frontShiftCount",                          "INTEGER DEFAULT 0")
-            .column("rearShiftCount",                           "INTEGER DEFAULT 0")
-
-            // version 29 - 15.12
-            .column("TourImportFileName",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_NAME))
-
-            // version 30 - 16.1
             .column("power_Avg",                                dblDefault0)
             .column("power_Max",                                "INTEGER DEFAULT 0")
             .column("power_Normalized",                         "INTEGER DEFAULT 0")
+            .column("power_DataSource",                         _sqlDialect.varcharType(TourData.DB_LENGTH_POWER_DATA_SOURCE))
             .column("power_FTP",                                "INTEGER DEFAULT 0")
             .column("power_TotalWork",                          "BIGINT DEFAULT 0")
             .column("power_TrainingStressScore",                dblDefault0)
@@ -4643,14 +4446,6 @@ public class TourDatabase {
             .column("power_AvgLeftPedalSmoothness",             dblDefault0)
             .column("power_AvgRightPedalSmoothness",            dblDefault0)
 
-            // version 31 - 16.5
-            .column("CadenceMultiplier",                        dbl + " DEFAULT 1.0")
-            .column("IsStrideSensorPresent",                    "INTEGER DEFAULT 0")
-
-            // version 32
-            .column("TimeZoneId",                               _sqlDialect.varcharType(TourData.DB_LENGTH_TIME_ZONE_ID))
-
-            // version 35 - 18.7
             .column("runDyn_StanceTime_Min",                    "SMALLINT DEFAULT 0")
             .column("runDyn_StanceTime_Max",                    "SMALLINT DEFAULT 0")
             .column("runDyn_StanceTime_Avg",                    dblDefault0)
@@ -4667,7 +4462,6 @@ public class TourDatabase {
             .column("runDyn_VerticalRatio_Max",                 "SMALLINT DEFAULT 0")
             .column("runDyn_VerticalRatio_Avg",                 dblDefault0)
 
-            // version 36 - 18.12
             .column("surfing_NumberOfEvents",                   "SMALLINT DEFAULT 0")
             .column("surfing_MinSpeed_StartStop",               "SMALLINT DEFAULT -1")
             .column("surfing_MinSpeed_Surfing",                 "SMALLINT DEFAULT -1")
@@ -4675,87 +4469,44 @@ public class TourDatabase {
             .column("surfing_IsMinDistance",                    boolDefaultFalse)
             .column("surfing_MinDistance",                      "SMALLINT DEFAULT -1")
 
-            // version 37 - 19.3
-            .column("hasGeoData",                               boolDefaultFalse)
-
-            // version 38 - 19.5
             .column("training_TrainingEffect_Aerob",            dblDefault0)
             .column("training_TrainingEffect_Anaerob",          dblDefault0)
             .column("training_TrainingPerformance",             dblDefault0)
 
-            // version 39 - 19.7
-            .column("isWeatherDataFromProvider",                boolDefaultFalse)
-            .column("weather_Humidity",                         "SMALLINT DEFAULT 0")
-            .column("weather_Precipitation",                    dblDefault0)
-            .column("weather_Pressure",                         dblDefault0)
-            .column("weather_Temperature_Min_Device",           dblDefault0)
-            .column("weather_Temperature_Max_Device",           dblDefault0)
-            .column("weather_Temperature_WindChill",            dblDefault0)
+            .column("mergeSourceTourId",                        "BIGINT")
+            .column("mergeTargetTourId",                        "BIGINT")
+            .column("mergedTourTimeOffset",                     "INTEGER DEFAULT 0")
+            .column("mergedAltitudeOffset",                     "INTEGER DEFAULT 0")
 
-            // version 40 - 19.10
-            .column("power_DataSource",                         _sqlDialect.varcharType(TourData.DB_LENGTH_POWER_DATA_SOURCE))
-            .column("cadenceZone_SlowTime",                     "INTEGER DEFAULT 0")
-            .column("cadenceZone_FastTime",                     "INTEGER DEFAULT 0")
-            .column("cadenceZones_DelimiterValue",              "INTEGER DEFAULT 0")
-            .column("avgAltitudeChange",                        "INTEGER DEFAULT 0")
-
-            // version 41 - 20.8
-            .column("maxPace",                                  dblDefault0)
-
-            // version 42 - 20.11.1
-            .column("tourDeviceTime_Recorded",                  "BIGINT")
-            .column("tourDeviceTime_Paused",                    "BIGINT")
-            .column("bodyFat",                                  dbl)
-
-            // version 45 - 21.9
-            .column("Battery_Percentage_Start",                 "SMALLINT DEFAULT -1")
-            .column("Battery_Percentage_End",                   "SMALLINT DEFAULT -1")
-
-            // version 47 - after 21.12
-            .column("weather_Temperature_Average",              dblDefault0)
-            .column("weather_Temperature_Max",                  dblDefault0)
-            .column("weather_Temperature_Min",                  dblDefault0)
-            .column("weather_Snowfall",                         dblDefault0)
-
-            // version 50 - 23.5
-            .column("weather_AirQuality",                       _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_AIRQUALITY))
-
-            // version 52 - 23.12
-            .column("tourLocationStart_LocationID",             "BIGINT")
-            .column("tourLocationEnd_LocationID",               "BIGINT")
-
-            // version 58 - 25.6
-            .column("poolLength",                               "INTEGER DEFAULT 0")
-
-            // version 59 - 25.11
-            .column("numberOfPassedVehicles",                   "INTEGER DEFAULT 0")
-
-            // version 63 - 26.9
-            .column("nutrition_TotalCarbohydrates",             dblDefault0)
-
-            // version 5
             .column("serieData",                                _sqlDialect.blobType())
 
             .build();
 
       exec(stmt, sql);
 
-      createIndex_TourData_005(stmt);
-      createIndex_TourData_022(stmt);
-      createIndex_TourData_029(stmt);
-      createIndex_TourData_033(stmt);
-      createIndex_TourData_037(stmt);
+      // Composite index: TourData___StartYear__StartMonth
+      SQL.createIndex_Composite(stmt, TABLE_TOUR_DATA, "StartYear", "StartMonth");              //$NON-NLS-1$ //$NON-NLS-2$
 
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "Battery_Percentage_Start"); //$NON-NLS-1$
+      // Single-column indexes: TourData__<ColumnName>
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, KEY_TOUR_TYPE);
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, KEY_PERSON);
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourStartTime");                    //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourEndTime");                      //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourImportFileName");               //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeek");                        //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeekYear");                    //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "HasGeoData");                       //$NON-NLS-1$
 
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationStart_LocationID"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationEnd_LocationID"); //$NON-NLS-1$
+
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "Battery_Percentage_Start");         //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationStart_LocationID");     //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationEnd_LocationID");       //$NON-NLS-1$
 
 // SET_FORMATTING_ON
    }
 
    /**
-    * create table {@link #}
+    * Create table {@link #TABLE_TOUR_GEO_PARTS}
     *
     * @param stmt
     *
@@ -4763,21 +4514,25 @@ public class TourDatabase {
     */
    private void createTable_TourGeoParts(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourGeoParts
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_GEO_PARTS + "   (                        " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + "   TourId                     BIGINT   NOT NULL,                        " + NL //$NON-NLS-1$
-            + "   GeoPart                    INTEGER  NOT NULL,                        " + NL //$NON-NLS-1$
+// SET_FORMATTING_OFF
 
-            + "   CONSTRAINT                 PK_TourId_GeoPart PRIMARY KEY (TourId, GeoPart)" + NL //$NON-NLS-1$
+      final String sql = new CreateTableBuilder(TABLE_TOUR_GEO_PARTS, _sqlDialect)
 
-            + ")"); //$NON-NLS-1$
+            .column("TourId",  "BIGINT NOT NULL")                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("GeoPart", "INTEGER NOT NULL")                            //$NON-NLS-1$ //$NON-NLS-2$
 
-      SQL.createIndex_Simple(stmt, TABLE_TOUR_GEO_PARTS, "TourId"); //$NON-NLS-1$
-      SQL.createIndex_Simple(stmt, TABLE_TOUR_GEO_PARTS, "GeoPart"); //$NON-NLS-1$
+            .primaryKey(TABLE_TOUR_GEO_PARTS + "_pk", "TourId", "GeoPart")    //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+
+            .build();
+
+      exec(stmt, sql);
+
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "TourId");    //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "GeoPart");   //$NON-NLS-1$
+
+// SET_FORMATTING_ON
    }
+
 
    /**
     * Create table {@link #TABLE_TOUR_LOCATION}
@@ -4788,107 +4543,114 @@ public class TourDatabase {
     */
    private void createTable_TourLocation(final Statement stmt) throws SQLException {
 
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_LOCATION + "   (                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_LOCATION, true)
+// SET_FORMATTING_OFF
 
-            + "   name                                VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   display_name                        VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String varcharDefault = _sqlDialect.varcharType(TourLocation.DB_FIELD_LENGTH);
 
-            + "   zoomlevel                           INTEGER,                               " + NL //$NON-NLS-1$
+      final String sql = new CreateTableBuilder(TABLE_TOUR_LOCATION, _sqlDialect)
 
-            + "   latitudeE6_Normalized               INTEGER,                               " + NL //$NON-NLS-1$
-            + "   longitudeE6_Normalized              INTEGER,                               " + NL //$NON-NLS-1$
+            .primaryKeyIdentity(ENTITY_ID_LOCATION, ENTITY_ID_LOCATION + "_pk") //$NON-NLS-1$
 
-            + "   latitudeMinE6_Normalized            INTEGER,                               " + NL //$NON-NLS-1$
-            + "   latitudeMaxE6_Normalized            INTEGER,                               " + NL //$NON-NLS-1$
-            + "   longitudeMinE6_Normalized           INTEGER,                               " + NL //$NON-NLS-1$
-            + "   longitudeMaxE6_Normalized           INTEGER,                               " + NL //$NON-NLS-1$
+            .column("name",                             varcharDefault)      //$NON-NLS-1$
+            .column("display_name",                     varcharDefault)      //$NON-NLS-1$
 
-            + "   latitudeMinE6_Resized_Normalized    INTEGER,                               " + NL //$NON-NLS-1$
-            + "   latitudeMaxE6_Resized_Normalized    INTEGER,                               " + NL //$NON-NLS-1$
-            + "   longitudeMinE6_Resized_Normalized   INTEGER,                               " + NL //$NON-NLS-1$
-            + "   longitudeMaxE6_Resized_Normalized   INTEGER,                               " + NL //$NON-NLS-1$
+            .column("zoomlevel",                        "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   lastModified                        BIGINT DEFAULT 0,                      " + NL //$NON-NLS-1$
+            .column("latitudeE6_Normalized",            "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("longitudeE6_Normalized",           "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   appliedName                VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("latitudeMinE6_Normalized",         "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("latitudeMaxE6_Normalized",         "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("longitudeMinE6_Normalized",        "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("longitudeMaxE6_Normalized",        "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
+
+            .column("latitudeMinE6_Resized_Normalized", "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("latitudeMaxE6_Resized_Normalized", "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("longitudeMinE6_Resized_Normalized","INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("longitudeMaxE6_Resized_Normalized","INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
+
+            .column("lastModified",                     "BIGINT DEFAULT 0")  //$NON-NLS-1$ //$NON-NLS-2$
+
+            .column("appliedName",                      varcharDefault)      //$NON-NLS-1$
 
             /*
              * Address fields
              */
+            .column("continent",                        varcharDefault)      //$NON-NLS-1$
+            .column("country",                          varcharDefault)      //$NON-NLS-1$
+            .column("country_code",                     varcharDefault)      //$NON-NLS-1$
 
-            + "   continent                  VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   country                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   country_code               VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("region",                           varcharDefault)      //$NON-NLS-1$
+            .column("state",                            varcharDefault)      //$NON-NLS-1$
+            .column("state_district",                   varcharDefault)      //$NON-NLS-1$
+            .column("county",                           varcharDefault)      //$NON-NLS-1$
 
-            + "   region                     VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   state                      VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   state_district             VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   county                     VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("municipality",                     varcharDefault)      //$NON-NLS-1$
+            .column("city",                             varcharDefault)      //$NON-NLS-1$
+            .column("town",                             varcharDefault)      //$NON-NLS-1$
+            .column("village",                          varcharDefault)      //$NON-NLS-1$
 
-            + "   municipality               VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   city                       VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   town                       VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   village                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("city_district",                    varcharDefault)      //$NON-NLS-1$
+            .column("district",                         varcharDefault)      //$NON-NLS-1$
+            .column("borough",                          varcharDefault)      //$NON-NLS-1$
+            .column("suburb",                           varcharDefault)      //$NON-NLS-1$
+            .column("subdivision",                      varcharDefault)      //$NON-NLS-1$
 
-            + "   city_district              VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   district                   VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   borough                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   suburb                     VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   subdivision                VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hamlet",                           varcharDefault)      //$NON-NLS-1$
+            .column("croft",                            varcharDefault)      //$NON-NLS-1$
+            .column("isolated_dwelling",                varcharDefault)      //$NON-NLS-1$
 
-            + "   hamlet                     VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   croft                      VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   isolated_dwelling          VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("neighbourhood",                    varcharDefault)      //$NON-NLS-1$
+            .column("allotments",                       varcharDefault)      //$NON-NLS-1$
+            .column("quarter",                          varcharDefault)      //$NON-NLS-1$
 
-            + "   neighbourhood              VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   allotments                 VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   quarter                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("city_block",                       varcharDefault)      //$NON-NLS-1$
+            .column("residential",                      varcharDefault)      //$NON-NLS-1$
+            .column("farm",                             varcharDefault)      //$NON-NLS-1$
+            .column("farmyard",                         varcharDefault)      //$NON-NLS-1$
+            .column("industrial",                       varcharDefault)      //$NON-NLS-1$
+            .column("commercial",                       varcharDefault)      //$NON-NLS-1$
+            .column("retail",                           varcharDefault)      //$NON-NLS-1$
 
-            + "   city_block                 VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   residential                VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   farm                       VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   farmyard                   VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   industrial                 VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   commercial                 VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   retail                     VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("road",                             varcharDefault)      //$NON-NLS-1$
 
-            + "   road                       VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("house_number",                     varcharDefault)      //$NON-NLS-1$
+            .column("house_name",                       varcharDefault)      //$NON-NLS-1$
 
-            + "   house_number               VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   house_name                 VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("aerialway",                        varcharDefault)      //$NON-NLS-1$
+            .column("aeroway",                          varcharDefault)      //$NON-NLS-1$
+            .column("amenity",                          varcharDefault)      //$NON-NLS-1$
+            .column("boundary",                         varcharDefault)      //$NON-NLS-1$
+            .column("bridge",                           varcharDefault)      //$NON-NLS-1$
+            .column("club",                             varcharDefault)      //$NON-NLS-1$
+            .column("craft",                            varcharDefault)      //$NON-NLS-1$
+            .column("emergency",                        varcharDefault)      //$NON-NLS-1$
+            .column("historic",                         varcharDefault)      //$NON-NLS-1$
+            .column("landuse",                          varcharDefault)      //$NON-NLS-1$
+            .column("leisure",                          varcharDefault)      //$NON-NLS-1$
+            .column("man_made",                         varcharDefault)      //$NON-NLS-1$
+            .column("military",                         varcharDefault)      //$NON-NLS-1$
+            .column("mountain_pass",                    varcharDefault)      //$NON-NLS-1$
 
-            + "   aerialway                  VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   aeroway                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   amenity                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   boundary                   VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   bridge                     VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   club                       VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   craft                      VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   emergency                  VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   historic                   VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   landuse                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   leisure                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   man_made                   VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   military                   VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   mountain_pass              VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            // fix for ERROR 42X01: "natural" is a reserved SQL keyword
+            .column("natural2",                         varcharDefault)      //$NON-NLS-1$
+            .column("office",                           varcharDefault)      //$NON-NLS-1$
+            .column("place",                            varcharDefault)      //$NON-NLS-1$
+            .column("railway",                          varcharDefault)      //$NON-NLS-1$
+            .column("shop",                             varcharDefault)      //$NON-NLS-1$
+            .column("tourism",                          varcharDefault)      //$NON-NLS-1$
+            .column("tunnel",                           varcharDefault)      //$NON-NLS-1$
+            .column("waterway",                         varcharDefault)      //$NON-NLS-1$
 
-//          fix for ERROR 42X01: Syntax error: Encountered "natural" at line 55, column 4.
-            + "   natural2                   VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   office                     VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   place                      VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   railway                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   shop                       VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   tourism                    VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   tunnel                     VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   waterway                   VARCHAR(" + TourLocation.DB_FIELD_LENGTH + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("postcode",                         varcharDefault)      //$NON-NLS-1$
 
-            + "   postcode                   VARCHAR(" + TourLocation.DB_FIELD_LENGTH + ")   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .build();
 
-            + ")" //                                                                                //$NON-NLS-1$
-      );
+      exec(stmt, sql);
+
+// SET_FORMATTING_ON
    }
+
 
    /**
     * Create table {@link #TABLE_TOUR_MARKER} for {@link TourMarker}.
@@ -4899,82 +4661,51 @@ public class TourDatabase {
     */
    private void createTable_TourMarker(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourMarker
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_MARKER + "   (                           " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_MARKER, true)
+// SET_FORMATTING_OFF
 
-            + "   " + KEY_TOUR + "           BIGINT,                                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String dbl = _sqlDialect.doubleType();
 
-            // Version 57 - begin
+      final String sql = new CreateTableBuilder(TABLE_TOUR_MARKER, _sqlDialect)
 
-            + "   " + KEY_MARKER_TYPE + "    BIGINT,                                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .primaryKeyIdentity(ENTITY_ID_MARKER, ENTITY_ID_MARKER + "_pk")                           //$NON-NLS-1$
 
-            // Version 57 - end
+            .column(KEY_TOUR,           "BIGINT")                                                     //$NON-NLS-1$
+            .column(KEY_MARKER_TYPE,    "BIGINT")                                                     //$NON-NLS-1$
 
-            + "   time                       INTEGER NOT NULL,                         " + NL //$NON-NLS-1$
+            .column("time",             "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("tourTime",         "BIGINT DEFAULT " + Long.MIN_VALUE)                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("distance",         "INTEGER")                                                    //$NON-NLS-1$ //$NON-NLS-2$
+            .column("distance20",       dbl + " DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
 
-            // before version 20
-            // + "   distance                INTEGER NOT NULL,                         " + NL //$NON-NLS-1$
-            + "   distance                   INTEGER,                                  " + NL //$NON-NLS-1$
+            .column("altitude",         dbl + " DEFAULT " + SQL_FLOAT_MIN_VALUE)                      //$NON-NLS-1$ //$NON-NLS-2$
+            .column("latitude",         dbl + " DEFAULT " + SQL_DOUBLE_MIN_VALUE)                     //$NON-NLS-1$ //$NON-NLS-2$
+            .column("longitude",        dbl + " DEFAULT " + SQL_DOUBLE_MIN_VALUE)                     //$NON-NLS-1$ //$NON-NLS-2$
 
-            // Version 20 - begin
+            .column("IsMarkerVisible",	"INTEGER DEFAULT 1")                                           //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   distance20                 FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
+            .column("description",      _sqlDialect.varcharType(TourWayPoint.DB_LENGTH_DESCRIPTION))  //$NON-NLS-1$
+            .column("urlText",          _sqlDialect.varcharType(TourMarker.DB_LENGTH_URL_TEXT))       //$NON-NLS-1$
+            .column("urlAddress",       _sqlDialect.varcharType(TourMarker.DB_LENGTH_URL_ADDRESS))    //$NON-NLS-1$
+            .column("label",            _sqlDialect.varcharType(TourWayPoint.DB_LENGTH_NAME))         //$NON-NLS-1$
+            .column("category",         _sqlDialect.varcharType(TourWayPoint.DB_LENGTH_CATEGORY))     //$NON-NLS-1$
 
-            // Version 20 - end
+            .column("serieIndex",       "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("type",             "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("visualPosition",   "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
 
-            // Version 22 - begin
+            .column("labelXOffset",     "INTEGER")                                                    //$NON-NLS-1$ //$NON-NLS-2$
+            .column("labelYOffset",     "INTEGER")                                                    //$NON-NLS-1$ //$NON-NLS-2$
+            .column("markerType",       "BIGINT")                                                     //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   IsMarkerVisible            INTEGER DEFAULT 1,                        " + NL //$NON-NLS-1$
+            .build();
 
-            // Version 22 - end
-
-            // Version 24 - begin
-
-            + "   description                VARCHAR(" + TourWayPoint.DB_LENGTH_DESCRIPTION + "),        " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   urlText                    VARCHAR(" + TourMarker.DB_LENGTH_URL_TEXT + "),             " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   urlAddress                 VARCHAR(" + TourMarker.DB_LENGTH_URL_ADDRESS + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // Version 24 - end
-
-            // Version 25 - begin
-
-            + "   tourTime                   BIGINT DEFAULT " + Long.MIN_VALUE + ",             " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // When DEFAULT value is NOT set, this exception occurs:
-            //
-            //java.lang.IllegalArgumentException: Can not set float field net.tourbook.data.TourMarker.altitude to null value
-            //   at sun.reflect.UnsafeFieldAccessorImpl.throwSetIllegalArgumentException(UnsafeFieldAccessorImpl.java:176)
-            //   at sun.reflect.UnsafeFieldAccessorImpl.throwSetIllegalArgumentException(UnsafeFieldAccessorImpl.java:180)
-            //   at sun.reflect.UnsafeFloatFieldAccessorImpl.set(UnsafeFloatFieldAccessorImpl.java:92)
-            //   at java.lang.reflect.Field.set(Field.java:753)
-            //   at org.hibernate.property.DirectPropertyAccessor$DirectSetter.set(DirectPropertyAccessor.java:102)
-            //
-            + "   altitude                   FLOAT DEFAULT " + SQL_FLOAT_MIN_VALUE + ",         " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   latitude                   DOUBLE DEFAULT " + SQL_DOUBLE_MIN_VALUE + ",       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   longitude                  DOUBLE DEFAULT " + SQL_DOUBLE_MIN_VALUE + ",       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // Version 25 - end
-
-            + "   serieIndex                 INTEGER NOT NULL,                                  " + NL //$NON-NLS-1$
-            + "   type                       INTEGER NOT NULL,                                  " + NL //$NON-NLS-1$
-            + "   visualPosition             INTEGER NOT NULL,                                  " + NL //$NON-NLS-1$
-            + "   label                      VARCHAR(" + TourWayPoint.DB_LENGTH_NAME + "),      " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   category                   VARCHAR(" + TourWayPoint.DB_LENGTH_CATEGORY + "),  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // Version 2
-            + "   labelXOffset               INTEGER,                                  " + NL //$NON-NLS-1$
-            + "   labelYOffset               INTEGER,                                  " + NL //$NON-NLS-1$
-            + "   markerType                 BIGINT                                    " + NL //$NON-NLS-1$
-
-            + ")" //$NON-NLS-1$
-      );
+      exec(stmt, sql);
 
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_MARKER, KEY_TOUR);
+
+// SET_FORMATTING_ON
    }
+
 
    /**
     * Create table {@link #TABLE_TOUR_MARKER_TYPE}
@@ -4985,25 +4716,25 @@ public class TourDatabase {
     */
    private void createTable_TourMarkerType(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourMarkerType
-       */
+// SET_FORMATTING_OFF
 
-      exec(stmt,
+      final String sql = new CreateTableBuilder(TABLE_TOUR_MARKER_TYPE, _sqlDialect)
 
-            "CREATE TABLE " + TABLE_TOUR_MARKER_TYPE + "   (                           " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .primaryKeyIdentity(ENTITY_ID_MARKER_TYPE, ENTITY_ID_MARKER_TYPE + "_pk") //$NON-NLS-1$
 
-                  + SQL.createField_EntityId(ENTITY_ID_MARKER_TYPE, true)
+            .column("name",            _sqlDialect.varcharType(TourMarkerType.DB_LENGTH_NAME))        //$NON-NLS-1$
+            .column("description",     _sqlDialect.varcharType(TourMarkerType.DB_LENGTH_DESCRIPTION)) //$NON-NLS-1$
 
-                  + "   name              VARCHAR(" + TourMarkerType.DB_LENGTH_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   description       VARCHAR(" + TourMarkerType.DB_LENGTH_DESCRIPTION + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("foregroundColor", "INTEGER DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("backgroundColor", "INTEGER DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
 
-                  + "   foregroundColor   INTEGER DEFAULT 0,                           " + NL //$NON-NLS-1$
-                  + "   backgroundColor   INTEGER DEFAULT 0                            " + NL //$NON-NLS-1$
+            .build();
 
-                  + ")"); //$NON-NLS-1$
+      exec(stmt, sql);
 
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_MARKER, KEY_MARKER_TYPE);
+
+// SET_FORMATTING_ON
    }
 
    /**
@@ -5015,47 +4746,47 @@ public class TourDatabase {
     */
    private void createTable_TourNutritionProduct(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourNutritionProduct
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_NUTRITION_PRODUCT + "   (                           " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_NUTRITIONPRODUCT, true)
+// SET_FORMATTING_OFF
 
-            + "   " + KEY_TOUR + "           BIGINT,                                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   " + KEY_BEVERAGE_CONTAINER + "  BIGINT,                              " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String boolDefaultFalse = _sqlDialect.booleanType() + " DEFAULT " + _sqlDialect.booleanDefault(false); //$NON-NLS-1$
+      final String dbl              = _sqlDialect.doubleType();
 
-            // Version 55 - begin
+      final String sql = new CreateTableBuilder(TABLE_TOUR_NUTRITION_PRODUCT, _sqlDialect)
 
-            + "   productCode              VARCHAR(" + TourNutritionProduct.DB_LENGTH_CODE + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   consumedQuantity         FLOAT,                                                " + NL //$NON-NLS-1$
-            + "   quantityType             VARCHAR(" + TourNutritionProduct.DB_LENGTH_NAME + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   brand                    VARCHAR(" + TourNutritionProduct.DB_LENGTH_NAME + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   name                     VARCHAR(" + TourNutritionProduct.DB_LENGTH_NAME + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   calories                 INTEGER,                                              " + NL //$NON-NLS-1$
-            + "   calories_Serving         INTEGER,                                              " + NL //$NON-NLS-1$
-            + "   sodium                   INTEGER,                                              " + NL //$NON-NLS-1$
-            + "   sodium_Serving           INTEGER,                                              " + NL //$NON-NLS-1$
-            + "   isBeverage               BOOLEAN DEFAULT FALSE,                                " + NL //$NON-NLS-1$
-            + "   isCustomProduct          BOOLEAN DEFAULT FALSE,                                " + NL //$NON-NLS-1$
-            + "   beverageQuantity         INTEGER,                                              " + NL //$NON-NLS-1$
-            + "   beverageQuantity_Serving INTEGER,                                              " + NL //$NON-NLS-1$
-            + "   containersConsumed       FLOAT,                                                " + NL //$NON-NLS-1$
+            .primaryKeyIdentity(ENTITY_ID_NUTRITIONPRODUCT, ENTITY_ID_NUTRITIONPRODUCT + "_pk") //$NON-NLS-1$
 
-            // Version 55 - end
+            .column(KEY_TOUR,                   "BIGINT")                                                 //$NON-NLS-1$
+            .column(KEY_BEVERAGE_CONTAINER,     "BIGINT")                                                 //$NON-NLS-1$
 
-            // Version 58 - begin
+            // Version 55
+            .column("productCode",              _sqlDialect.varcharType(TourNutritionProduct.DB_LENGTH_CODE)) //$NON-NLS-1$
+            .column("consumedQuantity",         dbl)                                                          //$NON-NLS-1$
+            .column("quantityType",             _sqlDialect.varcharType(TourNutritionProduct.DB_LENGTH_NAME)) //$NON-NLS-1$
+            .column("brand",                    _sqlDialect.varcharType(TourNutritionProduct.DB_LENGTH_NAME)) //$NON-NLS-1$
+            .column("name",                     _sqlDialect.varcharType(TourNutritionProduct.DB_LENGTH_NAME)) //$NON-NLS-1$
+            .column("calories",                 "INTEGER")                                                //$NON-NLS-1$ //$NON-NLS-2$
+            .column("calories_Serving",         "INTEGER")                                                //$NON-NLS-1$ //$NON-NLS-2$
+            .column("sodium",                   "INTEGER")                                                //$NON-NLS-1$ //$NON-NLS-2$
+            .column("sodium_Serving",           "INTEGER")                                                //$NON-NLS-1$ //$NON-NLS-2$
+            .column("isBeverage",               boolDefaultFalse)                                         //$NON-NLS-1$
+            .column("isCustomProduct",          boolDefaultFalse)                                         //$NON-NLS-1$
+            .column("beverageQuantity",         "INTEGER")                                                //$NON-NLS-1$ //$NON-NLS-2$
+            .column("beverageQuantity_Serving", "INTEGER")                                                //$NON-NLS-1$ //$NON-NLS-2$
+            .column("containersConsumed",       dbl)                                                      //$NON-NLS-1$
 
-            + "   carbohydrates            INTEGER,                                              " + NL //$NON-NLS-1$
-            + "   carbohydrates_Serving    INTEGER                                               " + NL //$NON-NLS-1$
+            // Version 58
+            .column("carbohydrates",            "INTEGER")                                                //$NON-NLS-1$ //$NON-NLS-2$
+            .column("carbohydrates_Serving",    "INTEGER")                                                //$NON-NLS-1$ //$NON-NLS-2$
 
-            // Version 58 - end
+            .build();
 
-            + ")" //$NON-NLS-1$
-      );
+      exec(stmt, sql);
 
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_NUTRITION_PRODUCT, KEY_TOUR);
+
+// SET_FORMATTING_ON
    }
+
 
    /**
     * create table {@link #TABLE_TOUR_PERSON}
@@ -5066,39 +4797,38 @@ public class TourDatabase {
     */
    private void createTable_TourPerson(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourPerson
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_PERSON + "   (                           " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_PERSON, true)
+// SET_FORMATTING_OFF
 
-            + "   lastName                   VARCHAR(" + TourPerson.DB_LENGTH_LAST_NAME + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   firstName                  VARCHAR(" + TourPerson.DB_LENGTH_FIRST_NAME + "),         " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   weight                     FLOAT,                                                    " + NL //$NON-NLS-1$ // kg
-            + "   height                     FLOAT,                                                    " + NL //$NON-NLS-1$ // m
+      final String dbl = _sqlDialect.doubleType();
 
-            // version 15 start
+      final String sql = new CreateTableBuilder(TABLE_TOUR_PERSON, _sqlDialect)
 
-            + "   BirthDay                   BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
+            .primaryKeyIdentity(ENTITY_ID_PERSON, ENTITY_ID_PERSON + "_pk") //$NON-NLS-1$
 
-            // version 15 end ---------
+            .column("lastName",       _sqlDialect.varcharType(TourPerson.DB_LENGTH_LAST_NAME))        //$NON-NLS-1$
+            .column("firstName",      _sqlDialect.varcharType(TourPerson.DB_LENGTH_FIRST_NAME))       //$NON-NLS-1$
+            .column("weight",         dbl)                                                            //$NON-NLS-1$ // kg
+            .column("height",         dbl)                                                            //$NON-NLS-1$ // m
 
-            // version 16 start
+            // version 15
+            .column("BirthDay",       "BIGINT DEFAULT 0")                                             //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   Gender                     INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
-            + "   RestPulse                  INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
-            + "   MaxPulse                   INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
-            + "   HrMaxFormula               INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
+            // version 16
+            .column("Gender",         "INTEGER DEFAULT 0")                                            //$NON-NLS-1$ //$NON-NLS-2$
+            .column("RestPulse",      "INTEGER DEFAULT 0")                                            //$NON-NLS-1$ //$NON-NLS-2$
+            .column("MaxPulse",       "INTEGER DEFAULT 0")                                            //$NON-NLS-1$ //$NON-NLS-2$
+            .column("HrMaxFormula",   "INTEGER DEFAULT 0")                                            //$NON-NLS-1$ //$NON-NLS-2$
 
-            // version 16 end ---------
+            .column("rawDataPath",    _sqlDialect.varcharType(TourPerson.DB_LENGTH_RAW_DATA_PATH))    //$NON-NLS-1$
+            .column("deviceReaderId", _sqlDialect.varcharType(TourPerson.DB_LENGTH_DEVICE_READER_ID)) //$NON-NLS-1$
 
-            + "   rawDataPath                VARCHAR(" + TourPerson.DB_LENGTH_RAW_DATA_PATH + "),      " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   deviceReaderId             VARCHAR(" + TourPerson.DB_LENGTH_DEVICE_READER_ID + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column(KEY_BIKE,         "BIGINT")                                                       //$NON-NLS-1$
 
-            + "   " + KEY_BIKE + "           BIGINT                                    " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .build();
 
-            + ")"); //$NON-NLS-1$
+      exec(stmt, sql);
+
+// SET_FORMATTING_ON
    }
 
    /**
@@ -5112,31 +4842,31 @@ public class TourDatabase {
     */
    private void createTable_TourPersonHRZone(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourPersonHRZone
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_PERSON_HRZONE + "   (                    " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_HR_ZONE, true)
+// SET_FORMATTING_OFF
 
-            + "   " + KEY_PERSON + "   BIGINT,                                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String sql = new CreateTableBuilder(TABLE_TOUR_PERSON_HRZONE, _sqlDialect)
 
-            + "   zoneName                   VARCHAR(" + TourPersonHRZone.DB_LENGTH_ZONE_NAME + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   nameShortcut               VARCHAR(" + TourPersonHRZone.DB_LENGTH_ZONE_NAME + "),   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   description                VARCHAR(" + TourPersonHRZone.DB_LENGTH_DESCRIPTION + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .primaryKeyIdentity(ENTITY_ID_HR_ZONE, ENTITY_ID_HR_ZONE + "_pk") //$NON-NLS-1$
 
-            // version 18 start
+            .column(KEY_PERSON,     "BIGINT")                                                        //$NON-NLS-1$
 
-            + "   ColorRed                   INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
-            + "   ColorGreen                 INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
-            + "   ColorBlue                  INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
+            .column("zoneName",     _sqlDialect.varcharType(TourPersonHRZone.DB_LENGTH_ZONE_NAME))   //$NON-NLS-1$
+            .column("nameShortcut", _sqlDialect.varcharType(TourPersonHRZone.DB_LENGTH_ZONE_NAME))   //$NON-NLS-1$
+            .column("description",  _sqlDialect.varcharType(TourPersonHRZone.DB_LENGTH_DESCRIPTION)) //$NON-NLS-1$
 
-            // version 18 end ------         ---
+            // version 18
+            .column("ColorRed",     "INTEGER DEFAULT 0")                                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("ColorGreen",   "INTEGER DEFAULT 0")                                             //$NON-NLS-1$ //$NON-NLS-2$
+            .column("ColorBlue",    "INTEGER DEFAULT 0")                                             //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   zoneMinValue               INTEGER NOT NULL,                         " + NL //$NON-NLS-1$
-            + "   zoneMaxValue               INTEGER NOT NULL                          " + NL //$NON-NLS-1$
+            .column("zoneMinValue", "INTEGER NOT NULL")                                              //$NON-NLS-1$ //$NON-NLS-2$
+            .column("zoneMaxValue", "INTEGER NOT NULL")                                              //$NON-NLS-1$ //$NON-NLS-2$
 
-            + ")"); //$NON-NLS-1$
+            .build();
+
+      exec(stmt, sql);
+
+// SET_FORMATTING_ON
    }
 
    /**
@@ -5148,53 +4878,46 @@ public class TourDatabase {
     */
    private void createTable_TourPhoto(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourPhoto
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_PHOTO + "   (                            " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_PHOTO, true)
+// SET_FORMATTING_OFF
 
-            + "   " + KEY_TOUR + "           BIGINT,                                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String dblDefault0    = _sqlDialect.doubleType() + " DEFAULT 0"; //$NON-NLS-1$
+      final String varcharPath    = _sqlDialect.varcharType(DB_LENGTH_FILE_PATH);
+      final String varcharMax     = _sqlDialect.varcharType(VARCHAR_MAX_LENGTH);
 
-            // version 23 start
+      final String sql = new CreateTableBuilder(TABLE_TOUR_PHOTO, _sqlDialect)
 
-            + "   imageFileName              VARCHAR(" + DB_LENGTH_FILE_PATH + "),       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   imageFileExt               VARCHAR(" + DB_LENGTH_FILE_PATH + "),     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   imageFilePath              VARCHAR(" + DB_LENGTH_FILE_PATH + "),     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   imageFilePathName          VARCHAR(" + DB_LENGTH_FILE_PATH + "),     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   imageExifTime              BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
-            + "   imageFileLastModified      BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
+            .primaryKeyIdentity(ENTITY_ID_PHOTO, ENTITY_ID_PHOTO + "_pk")  //$NON-NLS-1$
 
-            + "   adjustedTime               BIGINT DEFAULT 0,                         " + NL //$NON-NLS-1$
+            .column(KEY_TOUR,                "BIGINT")                     //$NON-NLS-1$
 
-            + "   ratingStars                INT DEFAULT 0,                            " + NL //$NON-NLS-1$
-            + "   isGeoFromPhoto             INT DEFAULT 0,                            " + NL //$NON-NLS-1$
-            + "   latitude                   DOUBLE DEFAULT 0,                         " + NL //$NON-NLS-1$
-            + "   longitude                  DOUBLE DEFAULT 0,                         " + NL //$NON-NLS-1$
+            .column("imageFileName",         varcharPath)                  //$NON-NLS-1$
+            .column("imageFileExt",          varcharPath)                  //$NON-NLS-1$
+            .column("imageFilePath",         varcharPath)                  //$NON-NLS-1$
+            .column("imageFilePathName",     varcharPath)                  //$NON-NLS-1$
+            .column("imageExifTime",         "BIGINT DEFAULT 0")           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("imageFileLastModified", "BIGINT DEFAULT 0")           //$NON-NLS-1$ //$NON-NLS-2$
 
-            // version 23 end
+            .column("adjustedTime",          "BIGINT DEFAULT 0")           //$NON-NLS-1$ //$NON-NLS-2$
 
-            // version 56 start
+            .column("ratingStars",           "INTEGER DEFAULT 0")          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("isGeoFromPhoto",        "INTEGER DEFAULT 0")          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("latitude",              dblDefault0)                  //$NON-NLS-1$
+            .column("longitude",             dblDefault0)                  //$NON-NLS-1$
 
-            + "   photoAdjustmentsJSON       VARCHAR(" + VARCHAR_MAX_LENGTH + "),      " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("photoLabel",            varcharMax)                   //$NON-NLS-1$
+            .column("photoAdjustmentsJSON",  varcharMax)                   //$NON-NLS-1$
 
-            // version 56 end
+            .build();
 
-            // version 57 start
-
-            + "   photoLabel                 VARCHAR(" + VARCHAR_MAX_LENGTH + ")       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 57 end
-
-            + ")" //                                                                          //$NON-NLS-1$
-      );
+      exec(stmt, sql);
 
       // Create index for {@link TourPhoto}, it will dramatically improve performance.
-      SQL.createIndex_Simple(stmt, TABLE_TOUR_PHOTO, "ImageFilePathName"); //$NON-NLS-1$
-
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_PHOTO, "ImageFilePathName"); //$NON-NLS-1$
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_PHOTO, KEY_TOUR);
+
+// SET_FORMATTING_ON
    }
+
 
    /**
     * create table {@link #TABLE_TOUR_REFERENCE}
@@ -5297,7 +5020,7 @@ public class TourDatabase {
       );
 
       // Create index TOURTAG_TagID
-      SQL.createIndex_Simple(stmt, JOINTABLE__TOURDATA__TOURTAG, KEY_TAG);
+      SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURDATA__TOURTAG, KEY_TAG);
    }
 
    /**
@@ -5366,9 +5089,9 @@ public class TourDatabase {
       /**
        * Create table: TOURTAGCATEGORY_TOURTAGCATEGORY
        */
-      final String jtabCategory = JOINTABLE__TOURTAGCATEGORY_TOURTAGCATEGORY;
+      final String jtagCategory = JOINTABLE__TOURTAGCATEGORY_TOURTAGCATEGORY;
 
-      exec(stmt, "CREATE TABLE " + jtabCategory + "   (                                " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      exec(stmt, "CREATE TABLE " + jtagCategory + "   (                                " + NL //$NON-NLS-1$ //$NON-NLS-2$
       //
             + "   " + KEY_TAG_CATEGORY + "1   BIGINT NOT NULL,                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
             + "   " + KEY_TAG_CATEGORY + "2   BIGINT NOT NULL                          " + NL //$NON-NLS-1$ //$NON-NLS-2$
@@ -5376,12 +5099,12 @@ public class TourDatabase {
             + ")"); //$NON-NLS-1$
 
       // add constraints
-      final String fk1 = "fk_" + jtabCategory + "_" + KEY_TAG_CATEGORY + "1"; //             //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      final String fk2 = "fk_" + jtabCategory + "_" + KEY_TAG_CATEGORY + "2"; //             //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+      final String fk1 = "fk_" + jtagCategory + "_" + KEY_TAG_CATEGORY + "1"; //             //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+      final String fk2 = "fk_" + jtagCategory + "_" + KEY_TAG_CATEGORY + "2"; //             //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
       exec(
             stmt,
-            "ALTER TABLE " + jtabCategory + "                                                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            "ALTER TABLE " + jtagCategory + "                                                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
                   + "   ADD CONSTRAINT " + fk1 + "                                                    " + NL //$NON-NLS-1$ //$NON-NLS-2$
                   + "   FOREIGN KEY (" + KEY_TAG_CATEGORY + "1)                                       " + NL //$NON-NLS-1$ //$NON-NLS-2$
                   + "   REFERENCES " + TABLE_TOUR_TAG_CATEGORY + " (" + ENTITY_ID_TAG_CATEGORY + ")   " + NL //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
@@ -5389,7 +5112,7 @@ public class TourDatabase {
 
       exec(
             stmt,
-            "ALTER TABLE " + jtabCategory + "                                                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            "ALTER TABLE " + jtagCategory + "                                                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
                   + "   ADD CONSTRAINT " + fk2 + "                                                    " + NL //$NON-NLS-1$ //$NON-NLS-2$
                   + "   FOREIGN KEY (" + KEY_TAG_CATEGORY + "2)                                       " + NL //$NON-NLS-1$ //$NON-NLS-2$
                   + "   REFERENCES " + TABLE_TOUR_TAG_CATEGORY + " (" + ENTITY_ID_TAG_CATEGORY + ")   " + NL //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
