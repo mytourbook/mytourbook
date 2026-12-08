@@ -95,7 +95,9 @@ public final class CreateTableBuilder {
       return this;
    }
 
-   public CreateTableBuilder primaryKeyIdentity(final String columnName, final String constraintName) {
+   public CreateTableBuilder primaryKeyIdentity(final String columnName) {
+
+      final String constraintName = _tableName + "_pk"; //$NON-NLS-1$
 
       // Split identity column definition into columnName and type/modifiers for alignment
       final String fullColDef = _sqlDialect.identityPrimaryKeyColumn(columnName);

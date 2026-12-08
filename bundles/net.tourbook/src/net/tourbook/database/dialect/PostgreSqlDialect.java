@@ -84,4 +84,10 @@ final class PostgreSqlDialect implements ISqlDialect {
    public String alterColumnTypeSql(final String table, final String col, final String newType) {
       return "ALTER TABLE " + table + " ALTER COLUMN " + col + " TYPE " + newType;
    }
+
+   @Override
+   public String dropIndexSql(final String table, final String indexName) {
+      return "DROP INDEX " + indexName; //$NON-NLS-1$
+   }
+
 }

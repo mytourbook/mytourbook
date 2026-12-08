@@ -62,12 +62,13 @@ public interface ISqlDialect {
    default String dropColumnSql(final String table, final String column) {
       return "ALTER TABLE " + table + " DROP COLUMN " + column;
    }
-
+   
    default String renameColumnSql(final String table, final String oldColumn, final String newColumn) {
       return "ALTER TABLE " + table + " RENAME COLUMN " + oldColumn + " TO " + newColumn;
    }
 
    String alterColumnTypeSql(String table, String column, String newTypeAndModifiers);
+   String dropIndexSql(String table, String indexName);
 
    // --- Safe Metadata Helpers ---
 
@@ -157,6 +158,41 @@ public interface ISqlDialect {
       return false;
    }
 
+   default boolean isColumnLeadingIndexExists(final Connection conn,
+                                              final String tableName,
+                                              final String columnName) throws SQLException {
+
+      final DatabaseMetaData meta = conn.getMetaData();
+      final String catalog = conn.getCatalog();
+      final String targetCol = columnName.toUpperCase(Locale.ROOT);
+
+      final String[] allTableCandidates = {
+            tableName.toUpperCase(Locale.ROOT),
+            tableName.toLowerCase(Locale.ROOT)
+      };
+
+      for (final String tbl : allTableCandidates) {
+
+         try (ResultSet rs = meta.getIndexInfo(catalog, null, tbl, false, false)) {
+
+            while (rs.next()) {
+
+               final String existingCol = rs.getString("COLUMN_NAME"); //$NON-NLS-1$
+               final short ordinalPos = rs.getShort("ORDINAL_POSITION"); //$NON-NLS-1$
+
+               if (ordinalPos == 1
+                     && existingCol != null
+                     && targetCol.equals(existingCol.toUpperCase(Locale.ROOT))) {
+
+                  return true;
+               }
+            }
+         }
+      }
+
+      return false;
+   }
+   
    default String renameIndexSql(final String table, final String oldIndex, final String newIndex) {
       
       return "ALTER INDEX " + oldIndex + " RENAME TO " + newIndex;

@@ -103,4 +103,9 @@ final class MsSqlDialect implements ISqlDialect {
       return "EXEC sp_rename '" + table + "." + oldIndex + "', '" + newIndex + "', 'INDEX'";
    }
 
+   @Override
+   public String dropIndexSql(final String table, final String indexName) {
+      return "DROP INDEX " + indexName + " ON " + table; //$NON-NLS-1$ //$NON-NLS-2$
+   }
+
 }

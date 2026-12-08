@@ -92,4 +92,9 @@ final class MariaDbMySqlDialect implements ISqlDialect {
       return "ALTER TABLE " + table + " RENAME INDEX " + oldIndex + " TO " + newIndex;
    }
 
+   @Override
+   public String dropIndexSql(final String table, final String indexName) {
+      return "DROP INDEX " + indexName + " ON " + table; //$NON-NLS-1$ //$NON-NLS-2$
+   }
+
 }
