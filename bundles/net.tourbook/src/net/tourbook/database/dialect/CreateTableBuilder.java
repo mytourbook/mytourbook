@@ -59,6 +59,15 @@ public final class CreateTableBuilder {
       return this;
    }
 
+   /**
+    * @param constraintName
+    * @param columnName
+    * @param refTable
+    * @param refColumn
+    * @param onDeleteAction
+    *
+    * @return
+    */
    public CreateTableBuilder foreignKey(final String constraintName,
                                         final String columnName,
                                         final String refTable,

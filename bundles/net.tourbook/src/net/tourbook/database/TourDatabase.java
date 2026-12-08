@@ -4090,6 +4090,9 @@ public class TourDatabase {
             KEY_EQUIPMENT,
             KEY_TOUR);
 
+      // Ensure KEY_TOUR has a leading index on PostgreSQL and MS SQL Server (skipped automatically on H2/MariaDB)
+      SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURDATA__EQUIPMENT, KEY_TOUR);
+
       // Create indices "Equipment__..."
       SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "IsCollate");        //$NON-NLS-1$
       SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateUsed");         //$NON-NLS-1$
@@ -4928,36 +4931,39 @@ public class TourDatabase {
     */
    private void createTable_TourReference(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourReference
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_REFERENCE + "   (                        " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_REF, true)
+// SET_FORMATTING_OFF
 
-            + "   " + KEY_TOUR + "           BIGINT,                                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String boolDefaultFalse = _sqlDialect.booleanType() + " DEFAULT " + _sqlDialect.booleanDefault(false); //$NON-NLS-1$
+      final String dblDefault0      = _sqlDialect.doubleType() + " DEFAULT 0"; //$NON-NLS-1$
 
-            + "   startIndex                 INTEGER NOT NULL,                         " + NL //$NON-NLS-1$
-            + "   endIndex                   INTEGER NOT NULL,                         " + NL //$NON-NLS-1$
-            + "   label                      VARCHAR(" + TourReference.DB_LENGTH_LABEL + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String sql = new CreateTableBuilder(TABLE_TOUR_REFERENCE, _sqlDialect)
 
-            // version 51 start
+            .primaryKeyIdentity(ENTITY_ID_REF, ENTITY_ID_REF + "_pk") //$NON-NLS-1$
 
-            + "   isTourFilter_ElevationDiff BOOLEAN DEFAULT FALSE,                    " + NL //$NON-NLS-1$
-            + "   isTourFilter_GeoDiff       BOOLEAN DEFAULT FALSE,                    " + NL //$NON-NLS-1$
-            + "   isTourFilter_MaxResults    BOOLEAN DEFAULT FALSE,                    " + NL //$NON-NLS-1$
+            .column(KEY_TOUR,                     "BIGINT")                                           //$NON-NLS-1$
 
-            + "   tourFilter_ElevationDiff   FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
-            + "   tourFilter_GeoDiff         FLOAT DEFAULT 0,                          " + NL //$NON-NLS-1$
-            + "   tourFilter_MaxResults      INT   DEFAULT 0                           " + NL //$NON-NLS-1$
+            .column("startIndex",                 "INTEGER NOT NULL")                                 //$NON-NLS-1$ //$NON-NLS-2$
+            .column("endIndex",                   "INTEGER NOT NULL")                                 //$NON-NLS-1$ //$NON-NLS-2$
+            .column("label",                      _sqlDialect.varcharType(TourReference.DB_LENGTH_LABEL)) //$NON-NLS-1$
 
-            // version 51 end ---------
+            // version 51
+            .column("isTourFilter_ElevationDiff", boolDefaultFalse)                                   //$NON-NLS-1$
+            .column("isTourFilter_GeoDiff",       boolDefaultFalse)                                   //$NON-NLS-1$
+            .column("isTourFilter_MaxResults",    boolDefaultFalse)                                   //$NON-NLS-1$
 
-            + ")" //$NON-NLS-1$
-      );
+            .column("tourFilter_ElevationDiff",   dblDefault0)                                        //$NON-NLS-1$
+            .column("tourFilter_GeoDiff",         dblDefault0)                                        //$NON-NLS-1$
+            .column("tourFilter_MaxResults",      "INTEGER DEFAULT 0")                                //$NON-NLS-1$ //$NON-NLS-2$
+
+            .build();
+
+      exec(stmt, sql);
 
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_REFERENCE, KEY_TOUR);
+
+// SET_FORMATTING_ON
    }
+
 
    /**
     * Create table {@link #TABLE_TOUR_TAG} which contains {@link TourTag} entities.
@@ -4970,61 +4976,54 @@ public class TourDatabase {
     */
    private void createTable_TourTag(final Statement stmt) throws SQLException {
 
+// SET_FORMATTING_OFF
+
       /*
        * Create table: TOURTAG
        */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_TAG + "   (                              " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_TAG, true)
+      final String tagSql = new CreateTableBuilder(TABLE_TOUR_TAG, _sqlDialect)
 
-            + "   isRoot                     INTEGER,                                  " + NL //$NON-NLS-1$
-            + "   expandType                 INTEGER,                                  " + NL //$NON-NLS-1$
-            + "   name                       VARCHAR(" + DB_LENGTH_NAME + "),           " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .primaryKeyIdentity(ENTITY_ID_TAG, ENTITY_ID_TAG + "_pk") //$NON-NLS-1$
 
-            // version 38 start
+            .column("isRoot",        "INTEGER")                                  //$NON-NLS-1$ //$NON-NLS-2$
+            .column("expandType",    "INTEGER")                                  //$NON-NLS-1$ //$NON-NLS-2$
+            .column("name",          _sqlDialect.varcharType(DB_LENGTH_NAME))    //$NON-NLS-1$
 
-            + "   notes                      VARCHAR(" + DB_LENGTH_NOTES + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            // version 38
+            .column("notes",         _sqlDialect.varcharType(DB_LENGTH_NOTES))   //$NON-NLS-1$
 
-            // version 38 end ---------
+            // version 49
+            .column("imageFilePath", _sqlDialect.varcharType(DB_LENGTH_FILE_PATH)) //$NON-NLS-1$
 
-            // version 49 start
+            .build();
 
-            + "   imageFilePath              VARCHAR(" + DB_LENGTH_FILE_PATH + ")       " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      exec(stmt, tagSql);
 
-            // version 49 end ---------
-
-            + ")"); //$NON-NLS-1$
-
-      /**
+      /*
        * Create table: TOURDATA_TOURTAG
        */
-      exec(stmt,
+      final String fkName = "fk_" + JOINTABLE__TOURDATA__TOURTAG + "_" + KEY_TOUR; //$NON-NLS-1$ //$NON-NLS-2$
 
-            "CREATE TABLE " + JOINTABLE__TOURDATA__TOURTAG + "   (                     " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String joinSql = new CreateTableBuilder(JOINTABLE__TOURDATA__TOURTAG, _sqlDialect)
 
-                  + "   " + KEY_TAG + "      BIGINT NOT NULL,                          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   " + KEY_TOUR + "     BIGINT NOT NULL                           " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column(KEY_TAG,  "BIGINT NOT NULL") //$NON-NLS-1$
+            .column(KEY_TOUR, "BIGINT NOT NULL") //$NON-NLS-1$
 
-                  + ")" //                                                                    //$NON-NLS-1$
-      );
+            .foreignKey(fkName, KEY_TOUR, TABLE_TOUR_DATA, ENTITY_ID_TOUR, null)
 
-      // Add Constraint
-      final String fkName = "fk_" + JOINTABLE__TOURDATA__TOURTAG + "_" + KEY_TOUR; //         //$NON-NLS-1$ //$NON-NLS-2$
+            .build();
 
-      exec(stmt,
-
-            "ALTER TABLE " + JOINTABLE__TOURDATA__TOURTAG + "                          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   ADD CONSTRAINT " + fkName + "                                  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   FOREIGN KEY (" + KEY_TOUR + ")                                 " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   REFERENCES " + TABLE_TOUR_DATA + " (" + ENTITY_ID_TOUR + ")    " + NL //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      );
+      exec(stmt, joinSql);
 
       // Create index TOURTAG_TagID
       SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURDATA__TOURTAG, KEY_TAG);
+
+// SET_FORMATTING_ON
    }
 
+
    /**
-    * Create table {@link #TABLE_TOUR_TAG_CATEGORY} for which contains {@link TourTagCategory}
+    * Create table {@link #TABLE_TOUR_TAG_CATEGORY} which contains {@link TourTagCategory}
     * entities.
     *
     * @param stmt
@@ -5035,89 +5034,72 @@ public class TourDatabase {
     */
    private void createTable_TourTag_Category(final Statement stmt) throws SQLException {
 
-      /**
+// SET_FORMATTING_OFF
+
+      /*
        * Create table: TOURTAGCATEGORY
        */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_TAG_CATEGORY + "   (                     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_TAG_CATEGORY, true)
+      final String sqlCategory = new CreateTableBuilder(TABLE_TOUR_TAG_CATEGORY, _sqlDialect)
 
-            + "   isRoot                     INTEGER,                                  " + NL //$NON-NLS-1$
-            + "   name                       VARCHAR(" + DB_LENGTH_NAME + "),           " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .primaryKeyIdentity(ENTITY_ID_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY + "_pk") //$NON-NLS-1$
 
-            // version 38 start
+            .column("isRoot", "INTEGER")                                 //$NON-NLS-1$ //$NON-NLS-2$
+            .column("name",   _sqlDialect.varcharType(DB_LENGTH_NAME))   //$NON-NLS-1$
 
-            + "   notes                      VARCHAR(" + DB_LENGTH_NOTES + ")           " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            // version 38
+            .column("notes",  _sqlDialect.varcharType(DB_LENGTH_NOTES))  //$NON-NLS-1$
 
-            // version 38 end ---------
+            .build();
 
-            + ")" //$NON-NLS-1$
-      );
+      exec(stmt, sqlCategory);
 
-      /**
+      /*
        * Create table: TOURTAGCATEGORY_TOURTAG
        */
       final String jtabTag = JOINTABLE__TOURTAGCATEGORY_TOURTAG;
+      final String fkTag   = "fk_" + jtabTag + "_" + KEY_TAG;          //$NON-NLS-1$ //$NON-NLS-2$
+      final String fkCat   = "fk_" + jtabTag + "_" + KEY_TAG_CATEGORY; //$NON-NLS-1$ //$NON-NLS-2$
 
-      exec(stmt, "CREATE TABLE " + jtabTag + "   (                                     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + "   " + KEY_TAG + "               BIGINT NOT NULL,                       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   " + KEY_TAG_CATEGORY + "      BIGINT NOT NULL                        " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String sqlJoinTag = new CreateTableBuilder(jtabTag, _sqlDialect)
 
-            + ")"); //$NON-NLS-1$
+            .column(KEY_TAG,          "BIGINT NOT NULL") //$NON-NLS-1$
+            .column(KEY_TAG_CATEGORY, "BIGINT NOT NULL") //$NON-NLS-1$
 
-      // add constraints
-      final String fkTag = "fk_" + jtabTag + "_" + KEY_TAG; //                                           //$NON-NLS-1$ //$NON-NLS-2$
-      final String fkCat = "fk_" + jtabTag + "_" + TABLE_TOUR_TAG_CATEGORY + "_" + KEY_TAG_CATEGORY; //  //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            .foreignKey(fkTag, KEY_TAG,          TABLE_TOUR_TAG,          ENTITY_ID_TAG,          null)
+            .foreignKey(fkCat, KEY_TAG_CATEGORY, TABLE_TOUR_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY, null)
 
-      exec(
-            stmt,
-            "ALTER TABLE " + jtabTag + "                                               " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   ADD CONSTRAINT " + fkTag + "                                   " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   FOREIGN KEY (" + KEY_TAG + ")                                  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   REFERENCES " + TABLE_TOUR_TAG + " (" + ENTITY_ID_TAG + ")      " + NL //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      );
+            .build();
 
-      exec(
-            stmt,
-            "ALTER TABLE " + jtabTag + "                                                              " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   ADD CONSTRAINT " + fkCat + "                                                  " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   FOREIGN KEY (" + KEY_TAG_CATEGORY + ")                                        " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   REFERENCES " + TABLE_TOUR_TAG_CATEGORY + " (" + ENTITY_ID_TAG_CATEGORY + ")   " + NL //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      );
+      exec(stmt, sqlJoinTag);
 
-      /**
+      SQL.createIndex_Table__Column(stmt, jtabTag, KEY_TAG);
+      SQL.createIndex_Table__Column(stmt, jtabTag, KEY_TAG_CATEGORY);
+
+      /*
        * Create table: TOURTAGCATEGORY_TOURTAGCATEGORY
        */
-      final String jtagCategory = JOINTABLE__TOURTAGCATEGORY_TOURTAGCATEGORY;
+      final String jtabCategory = JOINTABLE__TOURTAGCATEGORY_TOURTAGCATEGORY;
+      final String fk1          = "fk_" + jtabCategory + "_" + KEY_TAG_CATEGORY + "1"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+      final String fk2          = "fk_" + jtabCategory + "_" + KEY_TAG_CATEGORY + "2"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
-      exec(stmt, "CREATE TABLE " + jtagCategory + "   (                                " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + "   " + KEY_TAG_CATEGORY + "1   BIGINT NOT NULL,                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   " + KEY_TAG_CATEGORY + "2   BIGINT NOT NULL                          " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String sqlJoinCategory = new CreateTableBuilder(jtabCategory, _sqlDialect)
 
-            + ")"); //$NON-NLS-1$
+            .column(KEY_TAG_CATEGORY + "1", "BIGINT NOT NULL") //$NON-NLS-1$ //$NON-NLS-2$
+            .column(KEY_TAG_CATEGORY + "2", "BIGINT NOT NULL") //$NON-NLS-1$ //$NON-NLS-2$
 
-      // add constraints
-      final String fk1 = "fk_" + jtagCategory + "_" + KEY_TAG_CATEGORY + "1"; //             //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      final String fk2 = "fk_" + jtagCategory + "_" + KEY_TAG_CATEGORY + "2"; //             //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            .foreignKey(fk1, KEY_TAG_CATEGORY + "1", TABLE_TOUR_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY, null) //$NON-NLS-1$
+            .foreignKey(fk2, KEY_TAG_CATEGORY + "2", TABLE_TOUR_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY, null) //$NON-NLS-1$
 
-      exec(
-            stmt,
-            "ALTER TABLE " + jtagCategory + "                                                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   ADD CONSTRAINT " + fk1 + "                                                    " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   FOREIGN KEY (" + KEY_TAG_CATEGORY + "1)                                       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   REFERENCES " + TABLE_TOUR_TAG_CATEGORY + " (" + ENTITY_ID_TAG_CATEGORY + ")   " + NL //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      );
+            .build();
 
-      exec(
-            stmt,
-            "ALTER TABLE " + jtagCategory + "                                                         " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   ADD CONSTRAINT " + fk2 + "                                                    " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   FOREIGN KEY (" + KEY_TAG_CATEGORY + "2)                                       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-                  + "   REFERENCES " + TABLE_TOUR_TAG_CATEGORY + " (" + ENTITY_ID_TAG_CATEGORY + ")   " + NL //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-      );
+      exec(stmt, sqlJoinCategory);
+
+      SQL.createIndex_Table__Column(stmt, jtabCategory, KEY_TAG_CATEGORY + "1"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, jtabCategory, KEY_TAG_CATEGORY + "2"); //$NON-NLS-1$
+
+// SET_FORMATTING_ON
    }
+
 
    /**
     * create table {@link #TABLE_TOUR_TYPE}
@@ -5128,65 +5110,40 @@ public class TourDatabase {
     */
    private void createTable_TourType(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourType
-       */
+// SET_FORMATTING_OFF
 
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_TYPE + "   (                             " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String varcharMax = _sqlDialect.varcharType(VARCHAR_MAX_LENGTH);
 
-      //
+      final String sql = new CreateTableBuilder(TABLE_TOUR_TYPE, _sqlDialect)
 
-            + SQL.createField_EntityId(ENTITY_ID_TOUR_TYPE, true)
+            .primaryKeyIdentity(ENTITY_ID_TOUR_TYPE, ENTITY_ID_TOUR_TYPE + "_pk") //$NON-NLS-1$
 
-            + "   name                       VARCHAR(" + TourType.DB_LENGTH_NAME + "), " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column("name",                  _sqlDialect.varcharType(TourType.DB_LENGTH_NAME)) //$NON-NLS-1$
 
-// renamed/converted rgb fields into one field with version 44
-//
-//          + "   colorBrightRed             SMALLINT NOT NULL,                        " + NL //$NON-NLS-1$
-//          + "   colorBrightGreen           SMALLINT NOT NULL,                        " + NL //$NON-NLS-1$
-//          + "   colorBrightBlue            SMALLINT NOT NULL,                        " + NL //$NON-NLS-1$
-//
-//          + "   colorDarkRed               SMALLINT NOT NULL,                        " + NL //$NON-NLS-1$
-//          + "   colorDarkGreen             SMALLINT NOT NULL,                        " + NL //$NON-NLS-1$
-//          + "   colorDarkBlue              SMALLINT NOT NULL,                        " + NL //$NON-NLS-1$
-//
-//          + "   colorLineRed               SMALLINT NOT NULL,                        " + NL //$NON-NLS-1$
-//          + "   colorLineGreen             SMALLINT NOT NULL,                        " + NL //$NON-NLS-1$
-//          + "   colorLineBlue              SMALLINT NOT NULL,                        " + NL //$NON-NLS-1$
-//
-//          // version 19 start
-//
-//          + "   colorTextRed               SMALLINT DEFAULT 0,                       " + NL //$NON-NLS-1$
-//          + "   colorTextGreen             SMALLINT DEFAULT 0,                       " + NL //$NON-NLS-1$
-//          + "   colorTextBlue              SMALLINT DEFAULT 0                        " + NL //$NON-NLS-1$
-//
-//          // version 19 end ---------
+            // version 44
+            .column("Color_Gradient_Bright", "INTEGER DEFAULT 0")                              //$NON-NLS-1$ //$NON-NLS-2$
+            .column("Color_Gradient_Dark",   "INTEGER DEFAULT 0")                              //$NON-NLS-1$ //$NON-NLS-2$
 
-            // version 44 start
+            .column("Color_Line_LightTheme", "INTEGER DEFAULT 0")                              //$NON-NLS-1$ //$NON-NLS-2$
+            .column("Color_Line_DarkTheme",  "INTEGER DEFAULT 0")                              //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   Color_Gradient_Bright      INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
-            + "   Color_Gradient_Dark        INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
+            .column("Color_Text_LightTheme", "INTEGER DEFAULT 0")                              //$NON-NLS-1$ //$NON-NLS-2$
+            .column("Color_Text_DarkTheme",  "INTEGER DEFAULT 0")                              //$NON-NLS-1$ //$NON-NLS-2$
 
-            + "   Color_Line_LightTheme      INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
-            + "   Color_Line_DarkTheme       INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
+            // version 57
+            .column("importCategory",        varcharMax)                                       //$NON-NLS-1$
+            .column("importSubCategory",     varcharMax)                                       //$NON-NLS-1$
 
-            + "   Color_Text_LightTheme      INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
-            + "   Color_Text_DarkTheme       INTEGER DEFAULT 0,                        " + NL //$NON-NLS-1$
+            .build();
 
-            // version 44 end ---------
+      exec(stmt, sql);
 
-            // version 57 start
-
-            + "   importCategory             VARCHAR(" + VARCHAR_MAX_LENGTH + "),      " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   importSubCategory          VARCHAR(" + VARCHAR_MAX_LENGTH + ")       " + NL //$NON-NLS-1$ //$NON-NLS-2$
-
-            // version 57 end
-
-            + ")"); //$NON-NLS-1$
+// SET_FORMATTING_ON
    }
 
+
    /**
-    * create table {@link #TABLE_TOUR_WAYPOINT} *
+    * create table {@link #TABLE_TOUR_WAYPOINT}
     * <p>
     * since db version 10
     *
@@ -5196,37 +5153,39 @@ public class TourDatabase {
     */
    private void createTable_TourWayPoint(final Statement stmt) throws SQLException {
 
-      /*
-       * CREATE TABLE TourWayPoint
-       */
-      exec(stmt, "CREATE TABLE " + TABLE_TOUR_WAYPOINT + "   (                                        " + NL //$NON-NLS-1$ //$NON-NLS-2$
-      //
-            + SQL.createField_EntityId(ENTITY_ID_WAY_POINT, true)
+// SET_FORMATTING_OFF
 
-            + "   " + KEY_TOUR + "           BIGINT,                                                  " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String dbl = _sqlDialect.doubleType();
 
-            + "   latitude                   DOUBLE NOT NULL,                                         " + NL //$NON-NLS-1$
-            + "   longitude                  DOUBLE NOT NULL,                                         " + NL //$NON-NLS-1$
-            + "   time                       BIGINT,                                                  " + NL //$NON-NLS-1$
-            + "   altitude                   FLOAT,                                                   " + NL //$NON-NLS-1$
-            + "   name                       VARCHAR(" + TourWayPoint.DB_LENGTH_NAME + "),            " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   description                VARCHAR(" + TourWayPoint.DB_LENGTH_DESCRIPTION + "),     " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   comment                    VARCHAR(" + TourWayPoint.DB_LENGTH_COMMENT + "),         " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   symbol                     VARCHAR(" + TourWayPoint.DB_LENGTH_SYMBOL + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   category                   VARCHAR(" + TourWayPoint.DB_LENGTH_CATEGORY + "),        " + NL //$NON-NLS-1$ //$NON-NLS-2$
+      final String sql = new CreateTableBuilder(TABLE_TOUR_WAYPOINT, _sqlDialect)
 
-            // version 28 start - create common fields with TourMarker
+            .primaryKeyIdentity(ENTITY_ID_WAY_POINT, ENTITY_ID_WAY_POINT + "_pk") //$NON-NLS-1$
 
-            + "   urlText                    VARCHAR(" + TourMarker.DB_LENGTH_URL_TEXT + "),          " + NL //$NON-NLS-1$ //$NON-NLS-2$
-            + "   urlAddress                 VARCHAR(" + TourMarker.DB_LENGTH_URL_ADDRESS + ")        " + NL //$NON-NLS-1$ //$NON-NLS-2$
+            .column(KEY_TOUR,      "BIGINT")                                                //$NON-NLS-1$
 
-            // version 28 end ---------
+            .column("latitude",    dbl + " NOT NULL")                                       //$NON-NLS-1$ //$NON-NLS-2$
+            .column("longitude",   dbl + " NOT NULL")                                       //$NON-NLS-1$ //$NON-NLS-2$
+            .column("time",        "BIGINT")                                                //$NON-NLS-1$ //$NON-NLS-2$
+            .column("altitude",    dbl)                                                     //$NON-NLS-1$
+            .column("name",        _sqlDialect.varcharType(TourWayPoint.DB_LENGTH_NAME))    //$NON-NLS-1$
+            .column("description", _sqlDialect.varcharType(TourWayPoint.DB_LENGTH_DESCRIPTION)) //$NON-NLS-1$
+            .column("comment",     _sqlDialect.varcharType(TourWayPoint.DB_LENGTH_COMMENT)) //$NON-NLS-1$
+            .column("symbol",      _sqlDialect.varcharType(TourWayPoint.DB_LENGTH_SYMBOL))  //$NON-NLS-1$
+            .column("category",    _sqlDialect.varcharType(TourWayPoint.DB_LENGTH_CATEGORY))//$NON-NLS-1$
 
-            + ")" //$NON-NLS-1$
-      );
+            // version 28 - common fields with TourMarker
+            .column("urlText",     _sqlDialect.varcharType(TourMarker.DB_LENGTH_URL_TEXT))  //$NON-NLS-1$
+            .column("urlAddress",  _sqlDialect.varcharType(TourMarker.DB_LENGTH_URL_ADDRESS))//$NON-NLS-1$
+
+            .build();
+
+      exec(stmt, sql);
 
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_WAYPOINT, KEY_TOUR);
+
+// SET_FORMATTING_ON
    }
+
 
    public void firePropertyChange(final int propertyId) {
 
