@@ -16,7 +16,6 @@
 package net.tourbook.database;
 
 import java.lang.reflect.InvocationTargetException;
-import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
@@ -32,6 +31,7 @@ import java.time.temporal.WeekFields;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -118,8 +118,9 @@ public class TourDatabase {
     * <li>/net.tourbook.export/format-templates/mt-1.0.vm</li>
     * <li>net.tourbook.device.mt.MT_StAXHandler</li>
     */
-   private static final int TOURBOOK_DB_VERSION = 63; // 26.9
+   private static final int TOURBOOK_DB_VERSION = 64; // 27.next
 
+//   private static final int TOURBOOK_DB_VERSION = 64; // 27.next
 //   private static final int TOURBOOK_DB_VERSION = 63; // 26.9
 //   private static final int TOURBOOK_DB_VERSION = 62; // 26.8
 //   private static final int TOURBOOK_DB_VERSION = 61; // 26.6
@@ -182,50 +183,66 @@ public class TourDatabase {
 
 //   private static final String SQL_STATE_XJ004_DATABASE_NOT_FOUND         = "XJ004";                                                 //$NON-NLS-1$
 
-   private static final char   NL                                         = UI.NEW_LINE;
+   private static final char   NL                    = UI.NEW_LINE;
 
-   public static final int     VARCHAR_MAX_LENGTH                         = 32_672;
+   public static final int     VARCHAR_MAX_LENGTH    = 32_672;
 
    /**
     * Common text lengths
     */
-   public static final int     DB_LENGTH_DESCRIPTION                      = 32000;
-   public static final int     DB_LENGTH_NOTES                            = 32000;
-   public static final int     DB_LENGTH_FILE_PATH                        = 260;
-   public static final int     DB_LENGTH_NAME                             = 1000;
-   public static final int     DB_LENGTH_URL_ADDRESS                      = 4096;
+   public static final int     DB_LENGTH_DESCRIPTION = 32000;
+   public static final int     DB_LENGTH_NOTES       = 32000;
+   public static final int     DB_LENGTH_FILE_PATH   = 260;
+   public static final int     DB_LENGTH_NAME        = 1000;
+   public static final int     DB_LENGTH_URL_ADDRESS = 4096;
 
-   private static final String NUMBER_FORMAT_1F                           = "%.1f";                                                  //$NON-NLS-1$
+   private static final String NUMBER_FORMAT_1F      = "%.1f";     //$NON-NLS-1$
 
    /**
     * Milliseconds how long the splash message is delayed before it is updated again.
     */
-   private static final int    DELAY_SPLASH_LOGGING                       = 500;
+   private static final int    DELAY_SPLASH_LOGGING  = 500;
 
-   static final String         TABLE_DB_VERSION_DESIGN                    = "DBVERSION";                                             //$NON-NLS-1$
+// static final String         TABLE_DB_VERSION_DESIGN                    = "DBVERSION";                                             //$NON-NLS-1$
+   static final String         TABLE_DB_VERSION_DESIGN                    = "DbVersion";                                             //$NON-NLS-1$
+// static final String         TABLE_DB_VERSION_DATA                      = "DB_VERSION_DATA";                                       //$NON-NLS-1$
    static final String         TABLE_DB_VERSION_DATA                      = "DB_VERSION_DATA";                                       //$NON-NLS-1$
 
    public static final String  TABLE_DEVICE_SENSOR                        = "DeviceSensor";                                          //$NON-NLS-1$
    public static final String  TABLE_DEVICE_SENSOR_VALUE                  = "DeviceSensorValue";                                     //$NON-NLS-1$
    public static final String  TABLE_EQUIPMENT                            = "Equipment";                                             //$NON-NLS-1$
    public static final String  TABLE_EQUIPMENT_PART                       = "EquipmentPart";                                         //$NON-NLS-1$
-   public static final String  TABLE_TOUR_BEVERAGE_CONTAINER              = "TOURBEVERAGECONTAINER";                                 //$NON-NLS-1$
-   public static final String  TABLE_TOUR_BIKE                            = "TOURBIKE";                                              //$NON-NLS-1$
-   public static final String  TABLE_TOUR_COMPARED                        = "TOURCOMPARED";                                          //$NON-NLS-1$
-   public static final String  TABLE_TOUR_DATA                            = "TOURDATA";                                              //$NON-NLS-1$
-   public static final String  TABLE_TOUR_NUTRITION_PRODUCT               = "TOURNUTRITIONPRODUCT";                                  //$NON-NLS-1$
+// public static final String  TABLE_TOUR_BEVERAGE_CONTAINER              = "TOURBEVERAGECONTAINER";                                 //$NON-NLS-1$
+   public static final String  TABLE_TOUR_BEVERAGE_CONTAINER              = "TourBeverageContainer";                                 //$NON-NLS-1$
+// public static final String  TABLE_TOUR_BIKE                            = "TOURBIKE";                                              //$NON-NLS-1$
+   public static final String  TABLE_TOUR_BIKE                            = "TourBike";                                              //$NON-NLS-1$
+// public static final String  TABLE_TOUR_COMPARED                        = "TOURCOMPARED";                                          //$NON-NLS-1$
+   public static final String  TABLE_TOUR_COMPARED                        = "TourCompared";                                          //$NON-NLS-1$
+// public static final String  TABLE_TOUR_DATA                            = "TOURDATA";                                              //$NON-NLS-1$
+   public static final String  TABLE_TOUR_DATA                            = "TourData";                                              //$NON-NLS-1$
+// public static final String  TABLE_TOUR_NUTRITION_PRODUCT               = "TOURNUTRITIONPRODUCT";                                  //$NON-NLS-1$
+   public static final String  TABLE_TOUR_NUTRITION_PRODUCT               = "TourNutritionProduct";                                  //$NON-NLS-1$
    public static final String  TABLE_TOUR_GEO_PARTS                       = "TourGeoParts";                                          //$NON-NLS-1$
    public static final String  TABLE_TOUR_LOCATION                        = "TourLocation";                                          //$NON-NLS-1$
-   public static final String  TABLE_TOUR_MARKER                          = "TOURMARKER";                                            //$NON-NLS-1$
+// public static final String  TABLE_TOUR_MARKER                          = "TOURMARKER";                                            //$NON-NLS-1$
+   public static final String  TABLE_TOUR_MARKER                          = "TourMarker";                                            //$NON-NLS-1$
    public static final String  TABLE_TOUR_MARKER_TYPE                     = "TourMarkerType";                                        //$NON-NLS-1$
-   public static final String  TABLE_TOUR_PERSON                          = "TOURPERSON";                                            //$NON-NLS-1$
-   public static final String  TABLE_TOUR_PERSON_HRZONE                   = "TOURPERSONHRZONE";                                      //$NON-NLS-1$
-   public static final String  TABLE_TOUR_PHOTO                           = "TOURPHOTO";                                             //$NON-NLS-1$
-   public static final String  TABLE_TOUR_REFERENCE                       = "TOURREFERENCE";                                         //$NON-NLS-1$
-   public static final String  TABLE_TOUR_TAG                             = "TOURTAG";                                               //$NON-NLS-1$
-   public static final String  TABLE_TOUR_TAG_CATEGORY                    = "TOURTAGCATEGORY";                                       //$NON-NLS-1$
-   public static final String  TABLE_TOUR_TYPE                            = "TOURTYPE";                                              //$NON-NLS-1$
-   public static final String  TABLE_TOUR_WAYPOINT                        = "TOURWAYPOINT";                                          //$NON-NLS-1$
+// public static final String  TABLE_TOUR_PERSON                          = "TOURPERSON";                                            //$NON-NLS-1$
+   public static final String  TABLE_TOUR_PERSON                          = "TourPerson";                                            //$NON-NLS-1$
+// public static final String  TABLE_TOUR_PERSON_HRZONE                   = "TOURPERSONHRZONE";                                      //$NON-NLS-1$
+   public static final String  TABLE_TOUR_PERSON_HRZONE                   = "TourPersonHrZone";                                      //$NON-NLS-1$
+// public static final String  TABLE_TOUR_PHOTO                           = "TOURPHOTO";                                             //$NON-NLS-1$
+   public static final String  TABLE_TOUR_PHOTO                           = "TourPhoto";                                             //$NON-NLS-1$
+// public static final String  TABLE_TOUR_REFERENCE                       = "TOURREFERENCE";                                         //$NON-NLS-1$
+   public static final String  TABLE_TOUR_REFERENCE                       = "TourReference";                                         //$NON-NLS-1$
+// public static final String  TABLE_TOUR_TAG                             = "TOURTAG";                                               //$NON-NLS-1$
+   public static final String  TABLE_TOUR_TAG                             = "TourTag";                                               //$NON-NLS-1$
+// public static final String  TABLE_TOUR_TAG_CATEGORY                    = "TOURTAGCATEGORY";                                       //$NON-NLS-1$
+   public static final String  TABLE_TOUR_TAG_CATEGORY                    = "TourTagCategory";                                       //$NON-NLS-1$
+// public static final String  TABLE_TOUR_TYPE                            = "TOURTYPE";                                              //$NON-NLS-1$
+   public static final String  TABLE_TOUR_TYPE                            = "TourType";                                              //$NON-NLS-1$
+// public static final String  TABLE_TOUR_WAYPOINT                        = "TOURWAYPOINT";                                          //$NON-NLS-1$
+   public static final String  TABLE_TOUR_WAYPOINT                        = "TourWayPoint";                                          //$NON-NLS-1$
 
    public static final String  JOINTABLE__TOURDATA__TOURTAG               = TABLE_TOUR_DATA + "_" + TABLE_TOUR_TAG;                  //$NON-NLS-1$
    public static final String  JOINTABLE__TOURTAGCATEGORY_TOURTAG         = TABLE_TOUR_TAG_CATEGORY + "_" + TABLE_TOUR_TAG;          //$NON-NLS-1$
@@ -523,6 +540,119 @@ public class TourDatabase {
    private int                                   _dbVersion_BeforeDesignUpdate;
 
    private boolean                               _isChecked_DbCreated;
+
+   private static class SQL {
+
+      /**
+       * Create a composite index
+       *
+       * @param stmt
+       * @param tableName
+       * @param allColumnNames
+       *
+       * @throws SQLException
+       */
+      private static void createIndex_Composite(final Statement stmt,
+                                                final String tableName,
+                                                final String... allColumnNames) throws SQLException {
+
+         // PostgreSQL max identifier length is 63 chars (MariaDB/MySQL: 64 chars)
+         final String joinedNames = String.join("__", allColumnNames); //$NON-NLS-1$
+         final String joinedSQLNames = String.join(", ", allColumnNames); //$NON-NLS-1$
+
+         final String indexName = tableName + "_X_" + joinedNames; //$NON-NLS-1$
+
+         if (_sqlDialect.isIndexExistsByName(stmt.getConnection(), tableName, indexName)) {
+
+            // index already exists -> nothing to do
+            return;
+         }
+
+         final String sql = "CREATE INDEX %-63s ON %-20s (%s)".formatted(indexName, tableName, joinedSQLNames); //$NON-NLS-1$
+
+         exec(stmt, sql);
+      }
+
+      private static void createIndex_Table__Column(final Statement stmt,
+                                                    final String tableName,
+                                                    final String columnName) throws SQLException {
+
+         if (_sqlDialect.isColumnLeadingIndexExists(stmt.getConnection(), tableName, columnName)) {
+
+            // A single-column or leading composite index already exists on this column -> nothing to do
+            return;
+         }
+
+         final String combinedIndexName = tableName + "__" + columnName; //$NON-NLS-1$
+
+         final String sql = "CREATE INDEX %-63s ON %-20s (%s)".formatted(combinedIndexName, tableName, columnName); //$NON-NLS-1$
+
+         exec(stmt, sql);
+      }
+
+      private static boolean isForeignKeyExists(final Connection conn,
+                                                final String tableName,
+                                                final String fkName) throws SQLException {
+
+         final DatabaseMetaData meta = conn.getMetaData();
+         final String catalog = conn.getCatalog();
+
+         final String[] allTableCandidates = {
+               tableName.toUpperCase(Locale.ROOT),
+               tableName.toLowerCase(Locale.ROOT)
+         };
+
+         for (final String tbl : allTableCandidates) {
+
+            try (ResultSet rs = meta.getImportedKeys(catalog, null, tbl)) {
+
+               while (rs.next()) {
+
+                  final String existingFk = rs.getString("FK_NAME"); //$NON-NLS-1$
+
+                  if (existingFk != null && existingFk.equalsIgnoreCase(fkName)) {
+                     return true;
+                  }
+               }
+            }
+         }
+
+         return false;
+      }
+
+      private static void replaceForeignKeyConstraint(final Connection conn,
+                                                      final Statement stmt,
+                                                      final String tableName,
+
+                                                      final String oldFkName,
+                                                      final String newFkName,
+
+                                                      final String columnName,
+                                                      final String refTable,
+                                                      final String refColumn) throws SQLException {
+
+         // Already migrated -> nothing to do
+         if (SQL.isForeignKeyExists(conn, tableName, newFkName)) {
+            return;
+         }
+
+         if (!SQL.isForeignKeyExists(conn, tableName, oldFkName)) {
+            return;
+         }
+
+         final String dropFkClause = (_sqlDialect.type() == SqlDialectType.MARIADB_MYSQL)
+               ? "DROP FOREIGN KEY " + oldFkName //$NON-NLS-1$
+               : "DROP CONSTRAINT  " + oldFkName; //$NON-NLS-1$
+
+         exec(stmt, "ALTER TABLE %-35s %s".formatted(tableName, dropFkClause)); //$NON-NLS-1$
+
+         exec(stmt,
+               "ALTER TABLE %-35s".formatted(tableName) //$NON-NLS-1$
+                     + " ADD  CONSTRAINT  %-80s".formatted(newFkName) //$NON-NLS-1$
+                     + " FOREIGN KEY (" + columnName + ")" //$NON-NLS-1$ //$NON-NLS-2$
+                     + " REFERENCES " + refTable + " (" + refColumn + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+      }
+   }
 
    private TourDatabase() {
 
@@ -965,61 +1095,6 @@ public class TourDatabase {
    }
 
    /**
-    * Create a composite index
-    *
-    * @param stmt
-    * @param tableName
-    * @param allColumnNames
-    *
-    * @throws SQLException
-    */
-   private static void createIndex_Composite(final Statement stmt,
-                                             final String tableName,
-                                             final String... allColumnNames) throws SQLException {
-
-      // PostgreSQL max identifier length is 63 chars (MariaDB/MySQL: 64 chars)
-      final String joinedNames = String.join("__", allColumnNames); //$NON-NLS-1$
-      final String joinedSQLNames = String.join(", ", allColumnNames); //$NON-NLS-1$
-
-      final String indexName = tableName + "_X_" + joinedNames; //$NON-NLS-1$
-
-      if (_sqlDialect.isIndexExistsByName(stmt.getConnection(), tableName, indexName)) {
-
-         // index already exists -> nothing to do
-         return;
-      }
-
-      final String sql = UI.EMPTY_STRING
-
-            + "CREATE INDEX " + indexName //$NON-NLS-1$
-            + " ON " + tableName //$NON-NLS-1$
-            + " (" + joinedSQLNames + ")"; //$NON-NLS-1$ //$NON-NLS-2$
-
-      exec(stmt, sql);
-   }
-
-   private static void createIndex_Table__Column(final Statement stmt,
-                                                 final String tableName,
-                                                 final String columnName) throws SQLException {
-
-      if (_sqlDialect.isColumnLeadingIndexExists(stmt.getConnection(), tableName, columnName)) {
-
-         // A single-column or leading composite index already exists on this column -> nothing to do
-         return;
-      }
-
-      final String combinedIndexName = tableName + "__" + columnName; //$NON-NLS-1$
-
-      final String sql = UI.EMPTY_STRING
-
-            + "CREATE INDEX " + combinedIndexName //     //$NON-NLS-1$
-            + " ON " + tableName //                      //$NON-NLS-1$
-            + " (" + columnName + ")"; //                //$NON-NLS-1$ //$NON-NLS-2$
-
-      exec(stmt, sql);
-   }
-
-   /**
     * Remove a tour from the database
     *
     * @param tourId
@@ -1120,66 +1195,6 @@ public class TourDatabase {
          System.out.println(sql);
          UI.showSQLException(e);
       }
-   }
-
-   /**
-    * Disable runtime statistics by putting this statement after the result set was read
-    *
-    * @param conn
-    *
-    * @throws SQLException
-    */
-   public static void disableRuntimeStatistic(final Connection conn) throws SQLException {
-
-      CallableStatement cs;
-
-      cs = conn.prepareCall("VALUES SYSCS_UTIL.SYSCS_GET_RUNTIMESTATISTICS()"); //$NON-NLS-1$
-      cs.execute();
-
-      // log runtime statistics
-      final ResultSet rs = cs.getResultSet();
-
-      System.out.println("--------------------------------"); //$NON-NLS-1$
-      System.out.println("DERBY RUNTIME STATISTICS - START"); //$NON-NLS-1$
-      System.out.println("--------------------------------"); //$NON-NLS-1$
-
-      while (rs.next()) {
-         System.out.println(rs.getString(1));
-      }
-
-      System.out.println("------------------------------"); //$NON-NLS-1$
-      System.out.println("DERBY RUNTIME STATISTICS - END"); //$NON-NLS-1$
-      System.out.println("------------------------------"); //$NON-NLS-1$
-
-      cs.close();
-
-      cs = conn.prepareCall("CALL SYSCS_UTIL.SYSCS_SET_RUNTIMESTATISTICS(0)"); //$NON-NLS-1$
-      cs.execute();
-      cs.close();
-
-      cs = conn.prepareCall("CALL SYSCS_UTIL.SYSCS_SET_STATISTICS_TIMING(0)"); //$NON-NLS-1$
-      cs.execute();
-      cs.close();
-   }
-
-   /**
-    * Get runtime statistics by putting this statement before the query is executed
-    *
-    * @param conn
-    *
-    * @throws SQLException
-    */
-   public static void enableRuntimeStatistics(final Connection conn) throws SQLException {
-
-      CallableStatement cs;
-
-      cs = conn.prepareCall("CALL SYSCS_UTIL.SYSCS_SET_RUNTIMESTATISTICS(1)"); //$NON-NLS-1$
-      cs.execute();
-      cs.close();
-
-      cs = conn.prepareCall("CALL SYSCS_UTIL.SYSCS_SET_STATISTICS_TIMING(1)"); //$NON-NLS-1$
-      cs.execute();
-      cs.close();
    }
 
    private static void exec(final Statement stmt, final String sql) throws SQLException {
@@ -3808,6 +3823,143 @@ public class TourDatabase {
       _propertyListeners.add(listener);
    }
 
+   /**
+    * @param stmt
+    *
+    * @throws SQLException
+    */
+   private void createAllIndices(final Statement stmt) throws SQLException {
+
+      /**
+       * createTable_TourData(stmt)
+       */
+      // Composite index: TourData___StartYear__StartMonth
+      SQL.createIndex_Composite(stmt, TABLE_TOUR_DATA, "StartYear", "StartMonth"); //$NON-NLS-1$ //$NON-NLS-2$
+
+      // Single-column indexes: TourData__<ColumnName>
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, KEY_TOUR_TYPE);
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, KEY_PERSON);
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourStartTime"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourEndTime"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourImportFileName"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeek"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeekYear"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "HasGeoData"); //$NON-NLS-1$
+
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "Battery_Percentage_Start"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationStart_LocationID"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationEnd_LocationID"); //$NON-NLS-1$
+
+//      createTable_TourPerson(stmt)
+//      createTable_TourPersonHRZone(stmt)
+//      createTable_TourType(stmt)
+//      createTable_TourBeverageContainer(stmt)
+
+      /**
+       * createTable_TourNutritionProduct(stmt)
+       */
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_NUTRITION_PRODUCT, KEY_TOUR);
+
+      /**
+       * createTable_TourMarker(stmt)
+       */
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_MARKER, KEY_TOUR);
+
+      /**
+       * createTable_TourMarkerType(stmt)
+       */
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_MARKER, KEY_MARKER_TYPE);
+
+      /**
+       * createTable_TourPhoto(stmt)
+       */
+      // Create index for {@link TourPhoto}, it will dramatically improve performance.
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_PHOTO, "ImageFilePathName"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_PHOTO, KEY_TOUR);
+
+      /**
+       * createTable_TourReference(stmt)
+       */
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_REFERENCE, KEY_TOUR);
+
+//      createTable_TourCompared(stmt)
+//      createTable_TourBike(stmt)
+
+      /**
+       * createTable_TourGeoParts(stmt)
+       */
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "TourId"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "GeoPart"); //$NON-NLS-1$
+
+      /**
+       * createTable_DeviceSensor(stmt)
+       */
+      SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR, "SerialNumber"); //$NON-NLS-1$
+
+      /**
+       * createTable_DeviceSensorValues()
+       */
+      SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR_VALUE, KEY_TOUR);
+      SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR_VALUE, "TourStartTime"); //$NON-NLS-1$
+
+//      createTable_TourLocation(stmt)
+//
+//      createTable_DbVersion_Design(stmt)
+//      createTable_DbVersion_Data(stmt, TOURBOOK_DB_VERSION);
+//
+      /**
+       * createTable_TourTag(stmt)
+       */
+      // Create index TOURTAG_TagID
+      SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURDATA__TOURTAG, KEY_TAG);
+      SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURDATA__TOURTAG, KEY_TOUR);
+      /**
+       * createTable_TourTag_Category(stmt)
+       */
+      SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURTAGCATEGORY_TOURTAG, KEY_TAG);
+      SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURTAGCATEGORY_TOURTAG, KEY_TAG_CATEGORY);
+      SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURTAGCATEGORY_TOURTAGCATEGORY, KEY_TAG_CATEGORY + "1"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURTAGCATEGORY_TOURTAGCATEGORY, KEY_TAG_CATEGORY + "2"); //$NON-NLS-1$
+
+      /**
+       * createTable_Equipment(stmt)
+       */
+      // Create index "TOURDATA_Equipment___Equipment_EquipmentID__TourData_TourID" (60 chars -> within 63-char limit)
+      SQL.createIndex_Composite(stmt,
+
+            JOINTABLE__TOURDATA__EQUIPMENT,
+
+            KEY_EQUIPMENT,
+            KEY_TOUR);
+
+      // Ensure KEY_TOUR has a leading index on PostgreSQL and MS SQL Server (skipped automatically on H2/MariaDB)
+      SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURDATA__EQUIPMENT, KEY_TOUR);
+
+      // Create indices "Equipment__..."
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "IsCollate"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateUsed"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateFrom"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateUntil"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "Type"); //$NON-NLS-1$
+
+      /**
+       * createTable_EquipmentPart(stmt)
+       */
+      // Create indices "EquipmentPart__..."
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, KEY_EQUIPMENT);
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "IsCollate"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "ItemType"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateUsed"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateFrom"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateUntil"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "Type"); //$NON-NLS-1$
+
+      /**
+       * createTable_TourWayPoint(stmt)
+       */
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_WAYPOINT, KEY_TOUR);
+   }
+
    private String createLog_DataUpdate(final int toVersion, final long startTime) {
 
       final long timeDiff = System.currentTimeMillis() - startTime;
@@ -3910,8 +4062,6 @@ public class TourDatabase {
 
       exec(stmt, sql);
 
-      createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR, "SerialNumber"); //$NON-NLS-1$
-
 // SET_FORMATTING_ON
    }
 
@@ -3951,9 +4101,6 @@ public class TourDatabase {
             .build();
 
       exec(stmt, sql);
-
-      createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR_VALUE, KEY_TOUR);
-      createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR_VALUE, "TourStartTime"); //$NON-NLS-1$
 
 // SET_FORMATTING_ON
    }
@@ -4029,24 +4176,6 @@ public class TourDatabase {
 
       exec(stmt, sqlJoinTourEquipment);
 
-      // Create index "TOURDATA_Equipment___Equipment_EquipmentID__TourData_TourID" (60 chars -> within 63-char limit)
-      createIndex_Composite(stmt,
-
-            JOINTABLE__TOURDATA__EQUIPMENT,
-
-            KEY_EQUIPMENT,
-            KEY_TOUR);
-
-      // Ensure KEY_TOUR has a leading index on PostgreSQL and MS SQL Server (skipped automatically on H2/MariaDB)
-      createIndex_Table__Column(stmt, JOINTABLE__TOURDATA__EQUIPMENT, KEY_TOUR);
-
-      // Create indices "Equipment__..."
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "IsCollate");        //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateUsed");         //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateFrom");  //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateUntil"); //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "Type");             //$NON-NLS-1$
-
 // SET_FORMATTING_ON
    }
 
@@ -4113,16 +4242,6 @@ public class TourDatabase {
             .build();
 
       exec(stmt, sql);
-
-      // Create indices "EquipmentPart__..."
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, KEY_EQUIPMENT);
-
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "IsCollate");        //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "ItemType");         //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateUsed");         //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateFrom");  //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateUntil"); //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "Type");             //$NON-NLS-1$
 
 // SET_FORMATTING_ON
    }
@@ -4430,24 +4549,6 @@ public class TourDatabase {
 
       exec(stmt, sql);
 
-      // Composite index: TourData___StartYear__StartMonth
-      createIndex_Composite(stmt, TABLE_TOUR_DATA, "StartYear", "StartMonth");              //$NON-NLS-1$ //$NON-NLS-2$
-
-      // Single-column indexes: TourData__<ColumnName>
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, KEY_TOUR_TYPE);
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, KEY_PERSON);
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourStartTime");                    //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourEndTime");                      //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourImportFileName");               //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeek");                        //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeekYear");                    //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "HasGeoData");                       //$NON-NLS-1$
-
-
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "Battery_Percentage_Start");         //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationStart_LocationID");     //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationEnd_LocationID");       //$NON-NLS-1$
-
 // SET_FORMATTING_ON
    }
 
@@ -4472,9 +4573,6 @@ public class TourDatabase {
             .build();
 
       exec(stmt, sql);
-
-      createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "TourId");    //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "GeoPart");   //$NON-NLS-1$
 
 // SET_FORMATTING_ON
    }
@@ -4645,8 +4743,6 @@ public class TourDatabase {
 
       exec(stmt, sql);
 
-      createIndex_Table__Column(stmt, TABLE_TOUR_MARKER, KEY_TOUR);
-
 // SET_FORMATTING_ON
    }
 
@@ -4674,8 +4770,6 @@ public class TourDatabase {
             .build();
 
       exec(stmt, sql);
-
-      createIndex_Table__Column(stmt, TABLE_TOUR_MARKER, KEY_MARKER_TYPE);
 
 // SET_FORMATTING_ON
    }
@@ -4724,8 +4818,6 @@ public class TourDatabase {
             .build();
 
       exec(stmt, sql);
-
-      createIndex_Table__Column(stmt, TABLE_TOUR_NUTRITION_PRODUCT, KEY_TOUR);
 
 // SET_FORMATTING_ON
    }
@@ -4853,10 +4945,6 @@ public class TourDatabase {
 
       exec(stmt, sql);
 
-      // Create index for {@link TourPhoto}, it will dramatically improve performance.
-      createIndex_Table__Column(stmt, TABLE_TOUR_PHOTO, "ImageFilePathName"); //$NON-NLS-1$
-      createIndex_Table__Column(stmt, TABLE_TOUR_PHOTO, KEY_TOUR);
-
 // SET_FORMATTING_ON
    }
 
@@ -4896,8 +4984,6 @@ public class TourDatabase {
             .build();
 
       exec(stmt, sql);
-
-      createIndex_Table__Column(stmt, TABLE_TOUR_REFERENCE, KEY_TOUR);
 
 // SET_FORMATTING_ON
    }
@@ -4952,9 +5038,6 @@ public class TourDatabase {
 
       exec(stmt, joinSql);
 
-      // Create index TOURTAG_TagID
-      createIndex_Table__Column(stmt, JOINTABLE__TOURDATA__TOURTAG, KEY_TAG);
-
 // SET_FORMATTING_ON
    }
 
@@ -5008,9 +5091,6 @@ public class TourDatabase {
 
       exec(stmt, sqlJoinTag);
 
-      createIndex_Table__Column(stmt, jtabTag, KEY_TAG);
-      createIndex_Table__Column(stmt, jtabTag, KEY_TAG_CATEGORY);
-
       /*
        * Create table: TOURTAGCATEGORY_TOURTAGCATEGORY
        */
@@ -5029,9 +5109,6 @@ public class TourDatabase {
             .build();
 
       exec(stmt, sqlJoinCategory);
-
-      createIndex_Table__Column(stmt, jtabCategory, KEY_TAG_CATEGORY + "1"); //$NON-NLS-1$
-      createIndex_Table__Column(stmt, jtabCategory, KEY_TAG_CATEGORY + "2"); //$NON-NLS-1$
 
 // SET_FORMATTING_ON
    }
@@ -5114,8 +5191,6 @@ public class TourDatabase {
             .build();
 
       exec(stmt, sql);
-
-      createIndex_Table__Column(stmt, TABLE_TOUR_WAYPOINT, KEY_TOUR);
 
 // SET_FORMATTING_ON
    }
@@ -5330,63 +5405,8 @@ public class TourDatabase {
       }
    }
 
-   private boolean isForeignKeyExists(final Connection conn,
-                                      final String tableName,
-                                      final String fkName) throws SQLException {
-
-      final DatabaseMetaData meta = conn.getMetaData();
-      final String catalog = conn.getCatalog();
-
-      final String[] allTableCandidates = {
-            tableName.toUpperCase(Locale.ROOT),
-            tableName.toLowerCase(Locale.ROOT)
-      };
-
-      for (final String tbl : allTableCandidates) {
-
-         try (ResultSet rs = meta.getImportedKeys(catalog, null, tbl)) {
-
-            while (rs.next()) {
-
-               final String existingFk = rs.getString("FK_NAME"); //$NON-NLS-1$
-
-               if (existingFk != null && existingFk.equalsIgnoreCase(fkName)) {
-                  return true;
-               }
-            }
-         }
-      }
-
-      return false;
-   }
-
    public void removePropertyListener(final IPropertyListener listener) {
       _propertyListeners.remove(listener);
-   }
-
-   private void replaceForeignKeyConstraint(final Connection conn,
-                                            final Statement stmt,
-                                            final String tableName,
-                                            final String oldFkName,
-                                            final String newFkName,
-                                            final String columnName,
-                                            final String refTable,
-                                            final String refColumn) throws SQLException {
-
-      if (!isForeignKeyExists(conn, tableName, oldFkName)) {
-         return;
-      }
-
-      final String dropFkClause = (_sqlDialect.type() == SqlDialectType.MARIADB_MYSQL)
-            ? "DROP FOREIGN KEY " + oldFkName //$NON-NLS-1$
-            : "DROP CONSTRAINT " + oldFkName; //$NON-NLS-1$
-
-      exec(stmt, "ALTER TABLE " + tableName + " " + dropFkClause); //$NON-NLS-1$ //$NON-NLS-2$
-
-      exec(stmt, "ALTER TABLE " + tableName //$NON-NLS-1$
-            + " ADD CONSTRAINT " + newFkName //$NON-NLS-1$
-            + " FOREIGN KEY (" + columnName + ")" //$NON-NLS-1$ //$NON-NLS-2$
-            + " REFERENCES " + refTable + " (" + refColumn + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
    }
 
    /**
@@ -5618,6 +5638,9 @@ public class TourDatabase {
       createTable_EquipmentPart(stmt);
 
       createTable_TourWayPoint(stmt);
+
+      // Recreate all indexes with the new standardized names
+      createAllIndices(stmt);
    }
 
    /**
@@ -5820,15 +5843,15 @@ public class TourDatabase {
 //            currentDbVersion = _dbDesignVersion_New = updateDb_060_To_061(conn, splashManager);
 //         }
 //
-//         // 61 -> 62    26.8
-//         if (currentDbVersion == 61) {
-//            currentDbVersion = _dbDesignVersion_New = updateDb_061_To_062(conn, splashManager);
-//         }
-//
-//         // 62 -> 63    26.9
-//         if (currentDbVersion == 62) {
-//            currentDbVersion = _dbDesignVersion_New = updateDb_062_To_063(conn, splashManager);
-//         }
+         // 61 -> 62    26.8
+         if (currentDbVersion == 61) {
+            currentDbVersion = _dbDesignVersion_New = updateDb_061_To_062(conn, splashManager);
+         }
+
+         // 62 -> 63    26.9
+         if (currentDbVersion == 62) {
+            currentDbVersion = _dbDesignVersion_New = updateDb_062_To_063(conn, splashManager);
+         }
 
          // 63 -> 64    27.next
          if (currentDbVersion == 63) {
@@ -6251,11 +6274,31 @@ public class TourDatabase {
     * @param conn
     * @param stmt
     *
+    * @return
+    *
     * @throws SQLException
     */
-   private void updateDb_063_To_064(final Connection conn, final Statement stmt) throws SQLException {
+   private int updateDb_063_To_064(final Connection conn, final SplashManager splashManager) throws SQLException {
 
-// SET_FORMATTING_OFF
+      final int newDbVersion = 64;
+
+      logDbUpdate_Start(newDbVersion);
+      updateMonitor(splashManager, newDbVersion);
+
+      try (Statement stmt = conn.createStatement()) {
+
+         // rename old index names and also fix too long index names
+
+         updateDb_063_To_064_01_RebuildKeyIndices(conn, stmt);
+         updateDb_063_To_064_02_RebuildOtherIndices(conn, stmt);
+      }
+
+      logDbUpdate_End(newDbVersion);
+
+      return newDbVersion;
+   }
+
+   private void updateDb_063_To_064_01_RebuildKeyIndices(final Connection conn, final Statement stmt) throws SQLException {
 
       /*
        * 1. Drop duplicate index on TOURDATA_Equipment (H2 & MariaDB/MySQL already index the FK)
@@ -6269,19 +6312,21 @@ public class TourDatabase {
          }
       }
 
+// SET_FORMATTING_OFF
+
       /*
        * 2. Replace old long foreign-key constraints on TOURTAGCATEGORY_TOURTAG
        */
       final String jtabTag = JOINTABLE__TOURTAGCATEGORY_TOURTAG;
 
-      final String oldFkTag = "fk_" + jtabTag + "_" + KEY_TAG;                                          //$NON-NLS-1$ //$NON-NLS-2$
+      final String oldFkTag = "fk_" + jtabTag + "_" + KEY_TAG; //$NON-NLS-1$ //$NON-NLS-2$
       final String oldFkCat = "fk_" + jtabTag + "_" + TABLE_TOUR_TAG_CATEGORY + "_" + KEY_TAG_CATEGORY; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
-      final String newFkTag = "fk_TagCat_Tag_TagID";       //$NON-NLS-1$
+      final String newFkTag = "fk_TagCat_Tag_TagID"; //$NON-NLS-1$
       final String newFkCat = "fk_TagCat_TagCat_TagCatId"; //$NON-NLS-1$
 
-      replaceForeignKeyConstraint(conn, stmt, jtabTag, oldFkTag, newFkTag, KEY_TAG,          TABLE_TOUR_TAG,          ENTITY_ID_TAG);
-      replaceForeignKeyConstraint(conn, stmt, jtabTag, oldFkCat, newFkCat, KEY_TAG_CATEGORY, TABLE_TOUR_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY);
+      SQL.replaceForeignKeyConstraint(conn, stmt, jtabTag, oldFkTag, newFkTag, KEY_TAG, TABLE_TOUR_TAG, ENTITY_ID_TAG);
+      SQL.replaceForeignKeyConstraint(conn, stmt, jtabTag, oldFkCat, newFkCat, KEY_TAG_CATEGORY, TABLE_TOUR_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY);
 
       /*
        * 3. Replace old long foreign-key constraints on TOURTAGCATEGORY_TOURTAGCATEGORY
@@ -6294,12 +6339,124 @@ public class TourDatabase {
       final String newFk1 = "fk_TagCat_TagCat_TagCat_1"; //$NON-NLS-1$
       final String newFk2 = "fk_TagCat_TagCat_TagCat_2"; //$NON-NLS-1$
 
-      replaceForeignKeyConstraint(conn, stmt, jtabCat, oldFk1, newFk1, KEY_TAG_CATEGORY + "1", TABLE_TOUR_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY); //$NON-NLS-1$
-      replaceForeignKeyConstraint(conn, stmt, jtabCat, oldFk2, newFk2, KEY_TAG_CATEGORY + "2", TABLE_TOUR_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY); //$NON-NLS-1$
+      SQL.replaceForeignKeyConstraint(conn, stmt, jtabCat, oldFk1, newFk1, KEY_TAG_CATEGORY + "1", TABLE_TOUR_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY); //$NON-NLS-1$
+      SQL.replaceForeignKeyConstraint(conn, stmt, jtabCat, oldFk2, newFk2, KEY_TAG_CATEGORY + "2", TABLE_TOUR_TAG_CATEGORY, ENTITY_ID_TAG_CATEGORY); //$NON-NLS-1$
 
 // SET_FORMATTING_ON
    }
 
+   /**
+    * Clean Drop-and-Recreate Helper for Regular Indexes
+    *
+    * Query DatabaseMetaData.getIndexInfo(...) for each table in your schema.
+    * Skip primary key and foreign key indexes:
+    * - Skip any index where NON_UNIQUE == false (primary keys / unique constraints).
+    * - Skip any index whose name starts with PRIMARY or FK_ (H2/MariaDB constraint-backing
+    * indexes).
+    * Drop every remaining index via _sqlDialect.dropIndexSql(tableName, indexName) (using a
+    * Set<String> of already-dropped index names so multi-column composite indexes are only dropped
+    * once).
+    * Call your existing createIndex_* methods to recreate all single-column and composite indexes
+    * with your clean, standardized naming.
+    *
+    * @param conn
+    * @param stmt
+    *
+    * @throws SQLException
+    */
+   private void updateDb_063_To_064_02_RebuildOtherIndices(final Connection conn, final Statement stmt) throws SQLException {
+
+      final DatabaseMetaData meta = conn.getMetaData();
+      final String catalog = conn.getCatalog();
+
+      final String[] allTables = {
+
+            TABLE_TOUR_DATA,
+            TABLE_TOUR_PERSON,
+            TABLE_TOUR_PERSON_HRZONE,
+            TABLE_TOUR_TYPE,
+            TABLE_TOUR_BEVERAGE_CONTAINER,
+            TABLE_TOUR_NUTRITION_PRODUCT,
+            TABLE_TOUR_MARKER,
+            TABLE_TOUR_MARKER_TYPE,
+            TABLE_TOUR_PHOTO,
+            TABLE_TOUR_REFERENCE,
+            TABLE_TOUR_COMPARED,
+            TABLE_TOUR_BIKE,
+            TABLE_TOUR_GEO_PARTS,
+            TABLE_DEVICE_SENSOR,
+            TABLE_DEVICE_SENSOR_VALUE,
+            TABLE_TOUR_LOCATION,
+
+            TABLE_TOUR_TAG,
+            JOINTABLE__TOURDATA__TOURTAG,
+
+            TABLE_TOUR_TAG_CATEGORY,
+            JOINTABLE__TOURTAGCATEGORY_TOURTAG,
+            JOINTABLE__TOURTAGCATEGORY_TOURTAGCATEGORY,
+
+            TABLE_EQUIPMENT,
+            JOINTABLE__TOURDATA__EQUIPMENT,
+
+            TABLE_EQUIPMENT_PART,
+            TABLE_TOUR_WAYPOINT
+      };
+
+      for (final String tableName : allTables) {
+
+         final Set<String> fkConstraintNames = new LinkedHashSet<>();
+         final Set<String> allIndexesToDrop = new LinkedHashSet<>();
+
+         final String[] allTableCandidates = {
+               tableName.toUpperCase(Locale.ROOT),
+               tableName.toLowerCase(Locale.ROOT)
+         };
+
+         for (final String tbl : allTableCandidates) {
+
+            // 1. Collect all FK constraint names on this table so H2/MariaDB backing indexes are never dropped
+            try (ResultSet fkRs = meta.getImportedKeys(catalog, null, tbl)) {
+               while (fkRs.next()) {
+                  final String fkName = fkRs.getString("FK_NAME"); //$NON-NLS-1$
+                  if (fkName != null) {
+                     fkConstraintNames.add(fkName.toUpperCase(Locale.ROOT));
+                  }
+               }
+            }
+
+            // 2. Collect all regular non-unique indexes
+            try (ResultSet rs = meta.getIndexInfo(catalog, null, tbl, false, false)) {
+
+               while (rs.next()) {
+
+                  final String indexName = rs.getString("INDEX_NAME"); //$NON-NLS-1$
+                  final boolean nonUnique = rs.getBoolean("NON_UNIQUE"); //$NON-NLS-1$
+
+                  if (indexName == null || !nonUnique) {
+                     continue;
+                  }
+
+                  final String upperIdx = indexName.toUpperCase(Locale.ROOT);
+
+                  if (upperIdx.startsWith("PRIMARY") //$NON-NLS-1$
+                        || upperIdx.startsWith("FK_") //$NON-NLS-1$
+                        || fkConstraintNames.contains(upperIdx)) {
+                     continue;
+                  }
+
+                  allIndexesToDrop.add(indexName);
+               }
+            }
+         }
+
+         for (final String indexName : allIndexesToDrop) {
+            exec(stmt, _sqlDialect.dropIndexSql(tableName, indexName));
+         }
+      }
+
+      // Recreate all indices with the new standardized names
+      createAllIndices(stmt);
+   }
 
    private void updateMonitor(final SplashManager splashManager, final int newDbVersion) {
 
