@@ -80,7 +80,16 @@ final class MsSqlDialect implements ISqlDialect {
 
    @Override
    public String restartIdentitySql(final String table, final String col, final long maxId) {
-      return "DBCC CHECKIDENT ('" + table + "', RESEED, " + maxId + ")";
+
+      final String unquoted = table.replace("\"", "").replace("[", "").replace("]", "");
+      
+      if (maxId <= 0) {
+      
+         // Only reseed to 0 if the table previously generated an identity value; otherwise leave seed at 1
+         return "IF IDENT_CURRENT('" + unquoted + "') IS NOT NULL DBCC CHECKIDENT ('" + unquoted + "', RESEED, 0)";
+      }
+      
+      return "DBCC CHECKIDENT ('" + unquoted + "', RESEED, " + maxId + ")";
    }
 
    @Override

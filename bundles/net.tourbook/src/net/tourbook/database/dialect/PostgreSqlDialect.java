@@ -74,10 +74,7 @@ final class PostgreSqlDialect implements ISqlDialect {
 
    @Override
    public String restartIdentitySql(final String table, final String col, final long maxId) {
-      if (maxId <= 0) {
-         return "SELECT setval(pg_get_serial_sequence('" + table + "', '" + col + "'), 1, false)";
-      }
-      return "SELECT setval(pg_get_serial_sequence('" + table + "', '" + col + "'), " + maxId + ", true)";
+      return "ALTER TABLE " + table + " ALTER COLUMN " + col + " RESTART WITH " + (maxId + 1);
    }
 
    @Override
