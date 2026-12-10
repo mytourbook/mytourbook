@@ -3834,26 +3834,26 @@ public class TourDatabase {
        * createTable_TourData(stmt)
        */
       // Composite index: TourData___StartYear__StartMonth
-      SQL.createIndex_Composite(stmt, TABLE_TOUR_DATA, "StartYear", "StartMonth"); //$NON-NLS-1$ //$NON-NLS-2$
+      SQL.createIndex_Composite(stmt, TABLE_TOUR_DATA, "StartYear", "StartMonth"); //              //$NON-NLS-1$ //$NON-NLS-2$
 
       // Single-column indexes: TourData__<ColumnName>
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, KEY_TOUR_TYPE);
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, KEY_PERSON);
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourStartTime"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourEndTime"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourImportFileName"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeek"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeekYear"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "HasGeoData"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourStartTime"); //                    //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourEndTime"); //                      //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourImportFileName"); //               //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeek"); //                        //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "StartWeekYear"); //                    //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "HasGeoData"); //                       //$NON-NLS-1$
 
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "Battery_Percentage_Start"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationStart_LocationID"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationEnd_LocationID"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "Battery_Percentage_Start"); //         //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationStart_LocationID"); //     //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_DATA, "TourLocationEnd_LocationID"); //       //$NON-NLS-1$
 
-//      createTable_TourPerson(stmt)
-//      createTable_TourPersonHRZone(stmt)
-//      createTable_TourType(stmt)
-//      createTable_TourBeverageContainer(stmt)
+//    createTable_TourPerson(stmt)
+//    createTable_TourPersonHRZone(stmt)
+//    createTable_TourType(stmt)
+//    createTable_TourBeverageContainer(stmt)
 
       /**
        * createTable_TourNutritionProduct(stmt)
@@ -3874,7 +3874,7 @@ public class TourDatabase {
        * createTable_TourPhoto(stmt)
        */
       // Create index for {@link TourPhoto}, it will dramatically improve performance.
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_PHOTO, "ImageFilePathName"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_PHOTO, "ImageFilePathName"); //               //$NON-NLS-1$
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_PHOTO, KEY_TOUR);
 
       /**
@@ -3882,31 +3882,31 @@ public class TourDatabase {
        */
       SQL.createIndex_Table__Column(stmt, TABLE_TOUR_REFERENCE, KEY_TOUR);
 
-//      createTable_TourCompared(stmt)
-//      createTable_TourBike(stmt)
+//    createTable_TourCompared(stmt)
+//    createTable_TourBike(stmt)
 
       /**
        * createTable_TourGeoParts(stmt)
        */
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "TourId"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "GeoPart"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "TourId"); //                      //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_TOUR_GEO_PARTS, "GeoPart"); //                     //$NON-NLS-1$
 
       /**
        * createTable_DeviceSensor(stmt)
        */
-      SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR, "SerialNumber"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR, "SerialNumber"); //                 //$NON-NLS-1$
 
       /**
        * createTable_DeviceSensorValues()
        */
       SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR_VALUE, KEY_TOUR);
-      SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR_VALUE, "TourStartTime"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_DEVICE_SENSOR_VALUE, "TourStartTime"); //          //$NON-NLS-1$
 
-//      createTable_TourLocation(stmt)
+//    createTable_TourLocation(stmt)
 //
-//      createTable_DbVersion_Design(stmt)
-//      createTable_DbVersion_Data(stmt, TOURBOOK_DB_VERSION);
-//
+//    createTable_DbVersion_Design(stmt)
+//    createTable_DbVersion_Data(stmt, TOURBOOK_DB_VERSION);
+
       /**
        * createTable_TourTag(stmt)
        */
@@ -3936,23 +3936,23 @@ public class TourDatabase {
       SQL.createIndex_Table__Column(stmt, JOINTABLE__TOURDATA__EQUIPMENT, KEY_TOUR);
 
       // Create indices "Equipment__..."
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "IsCollate"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateUsed"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateFrom"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateUntil"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "Type"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "IsCollate"); //                        //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateUsed"); //                         //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateFrom"); //                  //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "DateCollateUntil"); //                 //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT, "Type"); //                             //$NON-NLS-1$
 
       /**
        * createTable_EquipmentPart(stmt)
        */
       // Create indices "EquipmentPart__..."
       SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, KEY_EQUIPMENT);
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "IsCollate"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "ItemType"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateUsed"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateFrom"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateUntil"); //$NON-NLS-1$
-      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "Type"); //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "IsCollate"); //                   //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "ItemType"); //                    //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateUsed"); //                    //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateFrom"); //             //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "DateCollateUntil"); //            //$NON-NLS-1$
+      SQL.createIndex_Table__Column(stmt, TABLE_EQUIPMENT_PART, "Type"); //                        //$NON-NLS-1$
 
       /**
        * createTable_TourWayPoint(stmt)
@@ -4359,191 +4359,191 @@ public class TourDatabase {
 
 // SET_FORMATTING_OFF
 
-      final String boolDefaultFalse = _sqlDialect.booleanType() + " DEFAULT " + _sqlDialect.booleanDefault(false);
+      final String boolDefaultFalse = _sqlDialect.booleanType() + " DEFAULT " + _sqlDialect.booleanDefault(false);   //$NON-NLS-1$
       final String dbl              = _sqlDialect.doubleType();
-      final String dblDefault0      = dbl + " DEFAULT 0";
+      final String dblDefault0      = dbl + " DEFAULT 0";                                                            //$NON-NLS-1$
 
       final String sql = new CreateTableBuilder(TABLE_TOUR_DATA, _sqlDialect)
 
             .primaryKeyIdentity(ENTITY_ID_TOUR)
 
-            .column(KEY_PERSON,                                 "BIGINT")
-            .column(KEY_TOUR_TYPE,                              "BIGINT")
-            .column(KEY_BIKE,                                   "BIGINT")
+            .column(KEY_PERSON,                                 "BIGINT")                                                     //$NON-NLS-1$
+            .column(KEY_TOUR_TYPE,                              "BIGINT")                                                     //$NON-NLS-1$
+            .column(KEY_BIKE,                                   "BIGINT")                                                     //$NON-NLS-1$
 
-            .column("StartYear",                                "SMALLINT NOT NULL")
-            .column("StartMonth",                               "SMALLINT NOT NULL")
-            .column("StartDay",                                 "SMALLINT NOT NULL")
-            .column("StartHour",                                "SMALLINT NOT NULL")
-            .column("StartMinute",                              "SMALLINT NOT NULL")
-            .column("startSecond",                              "SMALLINT DEFAULT 0")
-            .column("StartWeek",                                "SMALLINT NOT NULL")
-            .column("startWeekYear",                            "SMALLINT DEFAULT 1977")
+            .column("StartYear",                                "SMALLINT NOT NULL")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("StartMonth",                               "SMALLINT NOT NULL")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("StartDay",                                 "SMALLINT NOT NULL")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("StartHour",                                "SMALLINT NOT NULL")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("StartMinute",                              "SMALLINT NOT NULL")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("startSecond",                              "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("StartWeek",                                "SMALLINT NOT NULL")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("startWeekYear",                            "SMALLINT DEFAULT 1977")                                      //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("TourStartTime",                            "BIGINT DEFAULT 0")
-            .column("TourEndTime",                              "BIGINT DEFAULT 0")
-            .column("TimeZoneId",                               _sqlDialect.varcharType(TourData.DB_LENGTH_TIME_ZONE_ID))
-            .column("TourComputedTime_Moving",                  "BIGINT DEFAULT 0")
-            .column("TourDeviceTime_Elapsed",                   "BIGINT DEFAULT 0")
-            .column("tourDeviceTime_Recorded",                  "BIGINT")
-            .column("tourDeviceTime_Paused",                    "BIGINT")
+            .column("TourStartTime",                            "BIGINT DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("TourEndTime",                              "BIGINT DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("TimeZoneId",                               _sqlDialect.varcharType(TourData.DB_LENGTH_TIME_ZONE_ID))     //$NON-NLS-1$
+            .column("TourComputedTime_Moving",                  "BIGINT DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("TourDeviceTime_Elapsed",                   "BIGINT DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("tourDeviceTime_Recorded",                  "BIGINT")                                                     //$NON-NLS-1$ //$NON-NLS-2$
+            .column("tourDeviceTime_Paused",                    "BIGINT")                                                     //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("DateTimeCreated",                          "BIGINT DEFAULT 0")
-            .column("DateTimeModified",                         "BIGINT DEFAULT 0")
+            .column("DateTimeCreated",                          "BIGINT DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DateTimeModified",                         "BIGINT DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("tourLocationStart_LocationID",             "BIGINT")
-            .column("tourLocationEnd_LocationID",               "BIGINT")
+            .column("tourLocationStart_LocationID",             "BIGINT")                                                     //$NON-NLS-1$ //$NON-NLS-2$
+            .column("tourLocationEnd_LocationID",               "BIGINT")                                                     //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("Distance",                                 "INTEGER NOT NULL")
-            .column("StartDistance",                            "INTEGER NOT NULL")
-            .column("TourDistance",                             "INTEGER NOT NULL")
-            .column("isDistanceFromSensor",                     "SMALLINT DEFAULT 0")
+            .column("Distance",                                 "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("StartDistance",                            "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("TourDistance",                             "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("isDistanceFromSensor",                     "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("StartAltitude",                            "SMALLINT NOT NULL")
-            .column("tourAltUp",                                "INTEGER NOT NULL")
-            .column("tourAltDown",                              "INTEGER NOT NULL")
-            .column("DpTolerance",                              "SMALLINT NOT NULL")
+            .column("StartAltitude",                            "SMALLINT NOT NULL")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("tourAltUp",                                "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("tourAltDown",                              "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("DpTolerance",                              "SMALLINT NOT NULL")                                          //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("avgAltitudeChange",                        "INTEGER DEFAULT 0")
-            .column("avgCadence",                               dblDefault0)
-            .column("avgPulse",                                 dblDefault0)
-            .column("maxAltitude",                              dblDefault0)
-            .column("maxPulse",                                 dblDefault0)
-            .column("maxPace",                                  dblDefault0)
-            .column("maxSpeed",                                 dbl)
+            .column("avgAltitudeChange",                        "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("avgCadence",                               dblDefault0)                                                  //$NON-NLS-1$
+            .column("avgPulse",                                 dblDefault0)                                                  //$NON-NLS-1$
+            .column("maxAltitude",                              dblDefault0)                                                  //$NON-NLS-1$
+            .column("maxPulse",                                 dblDefault0)                                                  //$NON-NLS-1$
+            .column("maxPace",                                  dblDefault0)                                                  //$NON-NLS-1$
+            .column("maxSpeed",                                 dbl)                                                          //$NON-NLS-1$
 
-            .column("calories",                                 "INTEGER")
-            .column("bodyWeight",                               dbl)
-            .column("bodyFat",                                  dbl)
+            .column("calories",                                 "INTEGER")                                                    //$NON-NLS-1$ //$NON-NLS-2$
+            .column("bodyWeight",                               dbl)                                                          //$NON-NLS-1$
+            .column("bodyFat",                                  dbl)                                                          //$NON-NLS-1$
 
-            .column("tourTitle",                                _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_TITLE))
-            .column("tourDescription",                          _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_DESCRIPTION_V10))
-            .column("tourStartPlace",                           _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_START_PLACE_V52))
-            .column("tourEndPlace",                             _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_END_PLACE_V52))
-            .column("TourImportFileName",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_NAME))
-            .column("tourImportFilePath",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_PATH))
+            .column("tourTitle",                                _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_TITLE))             //$NON-NLS-1$
+            .column("tourDescription",                          _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_DESCRIPTION_V10))   //$NON-NLS-1$
+            .column("tourStartPlace",                           _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_START_PLACE_V52))   //$NON-NLS-1$
+            .column("tourEndPlace",                             _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_END_PLACE_V52))     //$NON-NLS-1$
+            .column("TourImportFileName",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_NAME))  //$NON-NLS-1$
+            .column("tourImportFilePath",                       _sqlDialect.varcharType(TourData.DB_LENGTH_TOUR_IMPORT_FILE_PATH))  //$NON-NLS-1$
 
-            .column("numberOfTimeSlices",                       "INTEGER DEFAULT 0")
-            .column("hasGeoData",                               boolDefaultFalse)
+            .column("numberOfTimeSlices",                       "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hasGeoData",                               boolDefaultFalse)                                             //$NON-NLS-1$
 
-            .column("numberOfPhotos",                           "INTEGER DEFAULT 0")
-            .column("photoTimeAdjustment",                      "INTEGER DEFAULT 0")
+            .column("numberOfPhotos",                           "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("photoTimeAdjustment",                      "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("frontShiftCount",                          "INTEGER DEFAULT 0")
-            .column("rearShiftCount",                           "INTEGER DEFAULT 0")
+            .column("frontShiftCount",                          "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("rearShiftCount",                           "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("DeviceAvgSpeed",                           dblDefault0)
-            .column("deviceTravelTime",                         "BIGINT NOT NULL")
-            .column("deviceDistance",                           "INTEGER NOT NULL")
-            .column("deviceWheel",                              "INTEGER NOT NULL")
-            .column("deviceWeight",                             "INTEGER NOT NULL")
-            .column("deviceTotalUp",                            "INTEGER NOT NULL")
-            .column("deviceTotalDown",                          "INTEGER NOT NULL")
-            .column("deviceMode",                               "SMALLINT")
-            .column("deviceTimeInterval",                       "SMALLINT")
-            .column("devicePluginName",                         _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_PLUGIN_NAME))
-            .column("deviceModeName",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_MODE_NAME))
-            .column("DeviceFirmwareVersion",                    _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_FIRMWARE_VERSION))
-            .column("devicePluginId",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_PLUGIN_ID))
-            .column("deviceTourType",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_TOUR_TYPE))
+            .column("DeviceAvgSpeed",                           dblDefault0)                                                  //$NON-NLS-1$
+            .column("deviceTravelTime",                         "BIGINT NOT NULL")                                            //$NON-NLS-1$ //$NON-NLS-2$
+            .column("deviceDistance",                           "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("deviceWheel",                              "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("deviceWeight",                             "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("deviceTotalUp",                            "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("deviceTotalDown",                          "INTEGER NOT NULL")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("deviceMode",                               "SMALLINT")                                                   //$NON-NLS-1$ //$NON-NLS-2$
+            .column("deviceTimeInterval",                       "SMALLINT")                                                   //$NON-NLS-1$ //$NON-NLS-2$
+            .column("devicePluginName",                         _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_PLUGIN_NAME))        //$NON-NLS-1$
+            .column("deviceModeName",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_MODE_NAME))          //$NON-NLS-1$
+            .column("DeviceFirmwareVersion",                    _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_FIRMWARE_VERSION))   //$NON-NLS-1$
+            .column("devicePluginId",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_PLUGIN_ID))          //$NON-NLS-1$
+            .column("deviceTourType",                           _sqlDialect.varcharType(TourData.DB_LENGTH_DEVICE_TOUR_TYPE))          //$NON-NLS-1$
 
-            .column("CadenceMultiplier",                        dbl + " DEFAULT 1.0")
-            .column("cadenceZone_SlowTime",                     "INTEGER DEFAULT 0")
-            .column("cadenceZone_FastTime",                     "INTEGER DEFAULT 0")
-            .column("cadenceZones_DelimiterValue",              "INTEGER DEFAULT 0")
+            .column("CadenceMultiplier",                        dbl + " DEFAULT 1.0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("cadenceZone_SlowTime",                     "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("cadenceZone_FastTime",                     "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("cadenceZones_DelimiterValue",              "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("IsPowerSensorPresent",                     "INTEGER DEFAULT 0")
-            .column("IsPulseSensorPresent",                     "INTEGER DEFAULT 0")
-            .column("IsStrideSensorPresent",                    "INTEGER DEFAULT 0")
+            .column("IsPowerSensorPresent",                     "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("IsPulseSensorPresent",                     "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("IsStrideSensorPresent",                    "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("Battery_Percentage_Start",                 "SMALLINT DEFAULT -1")
-            .column("Battery_Percentage_End",                   "SMALLINT DEFAULT -1")
+            .column("Battery_Percentage_Start",                 "SMALLINT DEFAULT -1")                                        //$NON-NLS-1$ //$NON-NLS-2$
+            .column("Battery_Percentage_End",                   "SMALLINT DEFAULT -1")                                        //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("poolLength",                               "INTEGER DEFAULT 0")
-            .column("numberOfPassedVehicles",                   "INTEGER DEFAULT 0")
-            .column("nutrition_TotalCarbohydrates",             dblDefault0)
+            .column("poolLength",                               "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("numberOfPassedVehicles",                   "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("nutrition_TotalCarbohydrates",             dblDefault0)                                                  //$NON-NLS-1$
 
-            .column("StartPulse",                               "SMALLINT NOT NULL")
-            .column("restPulse",                                "INTEGER DEFAULT 0")
-            .column("hrZone0",                                  "INTEGER DEFAULT -1")
-            .column("hrZone1",                                  "INTEGER DEFAULT -1")
-            .column("hrZone2",                                  "INTEGER DEFAULT -1")
-            .column("hrZone3",                                  "INTEGER DEFAULT -1")
-            .column("hrZone4",                                  "INTEGER DEFAULT -1")
-            .column("hrZone5",                                  "INTEGER DEFAULT -1")
-            .column("hrZone6",                                  "INTEGER DEFAULT -1")
-            .column("hrZone7",                                  "INTEGER DEFAULT -1")
-            .column("hrZone8",                                  "INTEGER DEFAULT -1")
-            .column("hrZone9",                                  "INTEGER DEFAULT -1")
-            .column("NumberOfHrZones",                          "INTEGER DEFAULT 0")
-            .column("ConconiDeflection",                        "INTEGER DEFAULT 0")
+            .column("StartPulse",                               "SMALLINT NOT NULL")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("restPulse",                                "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone0",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone1",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone2",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone3",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone4",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone5",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone6",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone7",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone8",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("hrZone9",                                  "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("NumberOfHrZones",                          "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("ConconiDeflection",                        "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("isWeatherDataFromProvider",                boolDefaultFalse)
-            .column("TemperatureScale",                         "INTEGER DEFAULT 1")
-            .column("weather_Wind_Direction",                   "INTEGER DEFAULT -1")
-            .column("weather_Wind_Speed",                       "INTEGER DEFAULT 0")
-            .column("weather_Humidity",                         "SMALLINT DEFAULT 0")
-            .column("weather_Precipitation",                    dblDefault0)
-            .column("weather_Pressure",                         dblDefault0)
-            .column("weather_Temperature_Average",              dblDefault0)
-            .column("weather_Temperature_Average_Device",       dblDefault0)
-            .column("weather_Temperature_Min",                  dblDefault0)
-            .column("weather_Temperature_Max",                  dblDefault0)
-            .column("weather_Temperature_Min_Device",           dblDefault0)
-            .column("weather_Temperature_Max_Device",           dblDefault0)
-            .column("weather_Temperature_WindChill",            dblDefault0)
-            .column("weather_Snowfall",                         dblDefault0)
-            .column("Weather",                                  _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_V48))
-            .column("weather_Clouds",                           _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_CLOUDS))
-            .column("weather_AirQuality",                       _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_AIRQUALITY))
+            .column("isWeatherDataFromProvider",                boolDefaultFalse)                                             //$NON-NLS-1$
+            .column("TemperatureScale",                         "INTEGER DEFAULT 1")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("weather_Wind_Direction",                   "INTEGER DEFAULT -1")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("weather_Wind_Speed",                       "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("weather_Humidity",                         "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("weather_Precipitation",                    dblDefault0)                                                  //$NON-NLS-1$
+            .column("weather_Pressure",                         dblDefault0)                                                  //$NON-NLS-1$
+            .column("weather_Temperature_Average",              dblDefault0)                                                  //$NON-NLS-1$
+            .column("weather_Temperature_Average_Device",       dblDefault0)                                                  //$NON-NLS-1$
+            .column("weather_Temperature_Min",                  dblDefault0)                                                  //$NON-NLS-1$
+            .column("weather_Temperature_Max",                  dblDefault0)                                                  //$NON-NLS-1$
+            .column("weather_Temperature_Min_Device",           dblDefault0)                                                  //$NON-NLS-1$
+            .column("weather_Temperature_Max_Device",           dblDefault0)                                                  //$NON-NLS-1$
+            .column("weather_Temperature_WindChill",            dblDefault0)                                                  //$NON-NLS-1$
+            .column("weather_Snowfall",                         dblDefault0)                                                  //$NON-NLS-1$
+            .column("Weather",                                  _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_V48))            //$NON-NLS-1$
+            .column("weather_Clouds",                           _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_CLOUDS))         //$NON-NLS-1$
+            .column("weather_AirQuality",                       _sqlDialect.varcharType(TourData.DB_LENGTH_WEATHER_AIRQUALITY))     //$NON-NLS-1$
 
-            .column("power_Avg",                                dblDefault0)
-            .column("power_Max",                                "INTEGER DEFAULT 0")
-            .column("power_Normalized",                         "INTEGER DEFAULT 0")
-            .column("power_DataSource",                         _sqlDialect.varcharType(TourData.DB_LENGTH_POWER_DATA_SOURCE))
-            .column("power_FTP",                                "INTEGER DEFAULT 0")
-            .column("power_TotalWork",                          "BIGINT DEFAULT 0")
-            .column("power_TrainingStressScore",                dblDefault0)
-            .column("power_IntensityFactor",                    dblDefault0)
-            .column("power_PedalLeftRightBalance",              "INTEGER DEFAULT 0")
-            .column("power_AvgLeftTorqueEffectiveness",         dblDefault0)
-            .column("power_AvgRightTorqueEffectiveness",        dblDefault0)
-            .column("power_AvgLeftPedalSmoothness",             dblDefault0)
-            .column("power_AvgRightPedalSmoothness",            dblDefault0)
+            .column("power_Avg",                                dblDefault0)                                                  //$NON-NLS-1$
+            .column("power_Max",                                "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("power_Normalized",                         "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("power_DataSource",                         _sqlDialect.varcharType(TourData.DB_LENGTH_POWER_DATA_SOURCE))      //$NON-NLS-1$
+            .column("power_FTP",                                "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("power_TotalWork",                          "BIGINT DEFAULT 0")                                           //$NON-NLS-1$ //$NON-NLS-2$
+            .column("power_TrainingStressScore",                dblDefault0)                                                  //$NON-NLS-1$
+            .column("power_IntensityFactor",                    dblDefault0)                                                  //$NON-NLS-1$
+            .column("power_PedalLeftRightBalance",              "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("power_AvgLeftTorqueEffectiveness",         dblDefault0)                                                  //$NON-NLS-1$
+            .column("power_AvgRightTorqueEffectiveness",        dblDefault0)                                                  //$NON-NLS-1$
+            .column("power_AvgLeftPedalSmoothness",             dblDefault0)                                                  //$NON-NLS-1$
+            .column("power_AvgRightPedalSmoothness",            dblDefault0)                                                  //$NON-NLS-1$
 
-            .column("runDyn_StanceTime_Min",                    "SMALLINT DEFAULT 0")
-            .column("runDyn_StanceTime_Max",                    "SMALLINT DEFAULT 0")
-            .column("runDyn_StanceTime_Avg",                    dblDefault0)
-            .column("runDyn_StanceTimeBalance_Min",             "SMALLINT DEFAULT 0")
-            .column("runDyn_StanceTimeBalance_Max",             "SMALLINT DEFAULT 0")
-            .column("runDyn_StanceTimeBalance_Avg",             dblDefault0)
-            .column("runDyn_StepLength_Min",                    "SMALLINT DEFAULT 0")
-            .column("runDyn_StepLength_Max",                    "SMALLINT DEFAULT 0")
-            .column("runDyn_StepLength_Avg",                    dblDefault0)
-            .column("runDyn_VerticalOscillation_Min",           "SMALLINT DEFAULT 0")
-            .column("runDyn_VerticalOscillation_Max",           "SMALLINT DEFAULT 0")
-            .column("runDyn_VerticalOscillation_Avg",           dblDefault0)
-            .column("runDyn_VerticalRatio_Min",                 "SMALLINT DEFAULT 0")
-            .column("runDyn_VerticalRatio_Max",                 "SMALLINT DEFAULT 0")
-            .column("runDyn_VerticalRatio_Avg",                 dblDefault0)
+            .column("runDyn_StanceTime_Min",                    "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_StanceTime_Max",                    "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_StanceTime_Avg",                    dblDefault0)                                                  //$NON-NLS-1$
+            .column("runDyn_StanceTimeBalance_Min",             "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_StanceTimeBalance_Max",             "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_StanceTimeBalance_Avg",             dblDefault0)                                                  //$NON-NLS-1$
+            .column("runDyn_StepLength_Min",                    "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_StepLength_Max",                    "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_StepLength_Avg",                    dblDefault0)                                                  //$NON-NLS-1$
+            .column("runDyn_VerticalOscillation_Min",           "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_VerticalOscillation_Max",           "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_VerticalOscillation_Avg",           dblDefault0)                                                  //$NON-NLS-1$
+            .column("runDyn_VerticalRatio_Min",                 "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_VerticalRatio_Max",                 "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("runDyn_VerticalRatio_Avg",                 dblDefault0)                                                  //$NON-NLS-1$
+                                                                                                                              //$NON-NLS-1$ //$NON-NLS-2$
+            .column("surfing_NumberOfEvents",                   "SMALLINT DEFAULT 0")                                         //$NON-NLS-1$ //$NON-NLS-2$
+            .column("surfing_MinSpeed_StartStop",               "SMALLINT DEFAULT -1")                                        //$NON-NLS-1$ //$NON-NLS-2$
+            .column("surfing_MinSpeed_Surfing",                 "SMALLINT DEFAULT -1")                                        //$NON-NLS-1$ //$NON-NLS-2$
+            .column("surfing_MinTimeDuration",                  "SMALLINT DEFAULT -1")                                        //$NON-NLS-1$ //$NON-NLS-2$
+            .column("surfing_IsMinDistance",                    boolDefaultFalse)                                             //$NON-NLS-1$
+            .column("surfing_MinDistance",                      "SMALLINT DEFAULT -1")                                        //$NON-NLS-1$ //$NON-NLS-2$
+                                                                                                                              //$NON-NLS-1$ //$NON-NLS-2$
+            .column("training_TrainingEffect_Aerob",            dblDefault0)                                                  //$NON-NLS-1$
+            .column("training_TrainingEffect_Anaerob",          dblDefault0)                                                  //$NON-NLS-1$
+            .column("training_TrainingPerformance",             dblDefault0)                                                  //$NON-NLS-1$
+                                                                                                                              //$NON-NLS-1$ //$NON-NLS-2$
+            .column("mergeSourceTourId",                        "BIGINT")                                                     //$NON-NLS-1$ //$NON-NLS-2$
+            .column("mergeTargetTourId",                        "BIGINT")                                                     //$NON-NLS-1$ //$NON-NLS-2$
+            .column("mergedTourTimeOffset",                     "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
+            .column("mergedAltitudeOffset",                     "INTEGER DEFAULT 0")                                          //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("surfing_NumberOfEvents",                   "SMALLINT DEFAULT 0")
-            .column("surfing_MinSpeed_StartStop",               "SMALLINT DEFAULT -1")
-            .column("surfing_MinSpeed_Surfing",                 "SMALLINT DEFAULT -1")
-            .column("surfing_MinTimeDuration",                  "SMALLINT DEFAULT -1")
-            .column("surfing_IsMinDistance",                    boolDefaultFalse)
-            .column("surfing_MinDistance",                      "SMALLINT DEFAULT -1")
-
-            .column("training_TrainingEffect_Aerob",            dblDefault0)
-            .column("training_TrainingEffect_Anaerob",          dblDefault0)
-            .column("training_TrainingPerformance",             dblDefault0)
-
-            .column("mergeSourceTourId",                        "BIGINT")
-            .column("mergeTargetTourId",                        "BIGINT")
-            .column("mergedTourTimeOffset",                     "INTEGER DEFAULT 0")
-            .column("mergedAltitudeOffset",                     "INTEGER DEFAULT 0")
-
-            .column("serieData",                                _sqlDialect.blobType())
+            .column("serieData",                                _sqlDialect.blobType())                                       //$NON-NLS-1$
 
             .build();
 
@@ -5076,8 +5076,8 @@ public class TourDatabase {
        * Create table: TOURTAGCATEGORY_TOURTAG
        */
       final String jtabTag = JOINTABLE__TOURTAGCATEGORY_TOURTAG;
-      final String fkTag   = "fk_TagCat_Tag_TagID";
-      final String fkCat   = "fk_TagCat_TagCat_TagCatId";
+      final String fkTag   = "fk_TagCat_Tag_TagID"; //$NON-NLS-1$
+      final String fkCat   = "fk_TagCat_TagCat_TagCatId"; //$NON-NLS-1$
 
       final String sqlJoinTag = new CreateTableBuilder(jtabTag, _sqlDialect)
 
@@ -5362,7 +5362,7 @@ public class TourDatabase {
 
 // SET_FORMATTING_OFF
 
-      return new HibernatePersistenceConfiguration("tourbook")
+      return new HibernatePersistenceConfiguration("tourbook") //$NON-NLS-1$
 
             .jdbcUrl(            SQL_DB_TOUR_DB_URL)
             .jdbcCredentials(    SQL_DB_USERNAME, SQL_DB_PASSWORD)
