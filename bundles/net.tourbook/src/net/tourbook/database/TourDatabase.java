@@ -4588,14 +4588,14 @@ public class TourDatabase {
 
 // SET_FORMATTING_OFF
 
-      final String varcharDefault = _sqlDialect.varcharType(TourLocation.DB_FIELD_LENGTH);
+      final String textType = _sqlDialect.clobType();
 
       final String sql = new CreateTableBuilder(TABLE_TOUR_LOCATION, _sqlDialect)
 
             .primaryKeyIdentity(ENTITY_ID_LOCATION)
 
-            .column("name",                             varcharDefault)      //$NON-NLS-1$
-            .column("display_name",                     varcharDefault)      //$NON-NLS-1$
+            .column("name",                             textType)            //$NON-NLS-1$
+            .column("display_name",                     textType)            //$NON-NLS-1$
 
             .column("zoomlevel",                        "INTEGER")           //$NON-NLS-1$ //$NON-NLS-2$
 
@@ -4614,78 +4614,78 @@ public class TourDatabase {
 
             .column("lastModified",                     "BIGINT DEFAULT 0")  //$NON-NLS-1$ //$NON-NLS-2$
 
-            .column("appliedName",                      varcharDefault)      //$NON-NLS-1$
-
-            /*
-             * Address fields
-             */
-            .column("continent",                        varcharDefault)      //$NON-NLS-1$
-            .column("country",                          varcharDefault)      //$NON-NLS-1$
-            .column("country_code",                     varcharDefault)      //$NON-NLS-1$
-
-            .column("region",                           varcharDefault)      //$NON-NLS-1$
-            .column("state",                            varcharDefault)      //$NON-NLS-1$
-            .column("state_district",                   varcharDefault)      //$NON-NLS-1$
-            .column("county",                           varcharDefault)      //$NON-NLS-1$
-
-            .column("municipality",                     varcharDefault)      //$NON-NLS-1$
-            .column("city",                             varcharDefault)      //$NON-NLS-1$
-            .column("town",                             varcharDefault)      //$NON-NLS-1$
-            .column("village",                          varcharDefault)      //$NON-NLS-1$
-
-            .column("city_district",                    varcharDefault)      //$NON-NLS-1$
-            .column("district",                         varcharDefault)      //$NON-NLS-1$
-            .column("borough",                          varcharDefault)      //$NON-NLS-1$
-            .column("suburb",                           varcharDefault)      //$NON-NLS-1$
-            .column("subdivision",                      varcharDefault)      //$NON-NLS-1$
-
-            .column("hamlet",                           varcharDefault)      //$NON-NLS-1$
-            .column("croft",                            varcharDefault)      //$NON-NLS-1$
-            .column("isolated_dwelling",                varcharDefault)      //$NON-NLS-1$
-
-            .column("neighbourhood",                    varcharDefault)      //$NON-NLS-1$
-            .column("allotments",                       varcharDefault)      //$NON-NLS-1$
-            .column("quarter",                          varcharDefault)      //$NON-NLS-1$
-
-            .column("city_block",                       varcharDefault)      //$NON-NLS-1$
-            .column("residential",                      varcharDefault)      //$NON-NLS-1$
-            .column("farm",                             varcharDefault)      //$NON-NLS-1$
-            .column("farmyard",                         varcharDefault)      //$NON-NLS-1$
-            .column("industrial",                       varcharDefault)      //$NON-NLS-1$
-            .column("commercial",                       varcharDefault)      //$NON-NLS-1$
-            .column("retail",                           varcharDefault)      //$NON-NLS-1$
-
-            .column("road",                             varcharDefault)      //$NON-NLS-1$
-
-            .column("house_number",                     varcharDefault)      //$NON-NLS-1$
-            .column("house_name",                       varcharDefault)      //$NON-NLS-1$
-
-            .column("aerialway",                        varcharDefault)      //$NON-NLS-1$
-            .column("aeroway",                          varcharDefault)      //$NON-NLS-1$
-            .column("amenity",                          varcharDefault)      //$NON-NLS-1$
-            .column("boundary",                         varcharDefault)      //$NON-NLS-1$
-            .column("bridge",                           varcharDefault)      //$NON-NLS-1$
-            .column("club",                             varcharDefault)      //$NON-NLS-1$
-            .column("craft",                            varcharDefault)      //$NON-NLS-1$
-            .column("emergency",                        varcharDefault)      //$NON-NLS-1$
-            .column("historic",                         varcharDefault)      //$NON-NLS-1$
-            .column("landuse",                          varcharDefault)      //$NON-NLS-1$
-            .column("leisure",                          varcharDefault)      //$NON-NLS-1$
-            .column("man_made",                         varcharDefault)      //$NON-NLS-1$
-            .column("military",                         varcharDefault)      //$NON-NLS-1$
-            .column("mountain_pass",                    varcharDefault)      //$NON-NLS-1$
-
-            // fix for ERROR 42X01: "natural" is a reserved SQL keyword
-            .column("natural2",                         varcharDefault)      //$NON-NLS-1$
-            .column("office",                           varcharDefault)      //$NON-NLS-1$
-            .column("place",                            varcharDefault)      //$NON-NLS-1$
-            .column("railway",                          varcharDefault)      //$NON-NLS-1$
-            .column("shop",                             varcharDefault)      //$NON-NLS-1$
-            .column("tourism",                          varcharDefault)      //$NON-NLS-1$
-            .column("tunnel",                           varcharDefault)      //$NON-NLS-1$
-            .column("waterway",                         varcharDefault)      //$NON-NLS-1$
-
-            .column("postcode",                         varcharDefault)      //$NON-NLS-1$
+            .column("appliedName",                      textType)            //$NON-NLS-1$
+                                                                             
+            /*                                                               
+             * Address fields                                                
+             */                                                              
+            .column("continent",                        textType)            //$NON-NLS-1$
+            .column("country",                          textType)            //$NON-NLS-1$
+            .column("country_code",                     textType)            //$NON-NLS-1$
+                                                                             
+            .column("region",                           textType)            //$NON-NLS-1$
+            .column("state",                            textType)            //$NON-NLS-1$
+            .column("state_district",                   textType)            //$NON-NLS-1$
+            .column("county",                           textType)            //$NON-NLS-1$
+                                                                             
+            .column("municipality",                     textType)            //$NON-NLS-1$
+            .column("city",                             textType)            //$NON-NLS-1$
+            .column("town",                             textType)            //$NON-NLS-1$
+            .column("village",                          textType)            //$NON-NLS-1$
+                                                                             
+            .column("city_district",                    textType)            //$NON-NLS-1$
+            .column("district",                         textType)            //$NON-NLS-1$
+            .column("borough",                          textType)            //$NON-NLS-1$
+            .column("suburb",                           textType)            //$NON-NLS-1$
+            .column("subdivision",                      textType)            //$NON-NLS-1$
+                                                                             
+            .column("hamlet",                           textType)            //$NON-NLS-1$
+            .column("croft",                            textType)            //$NON-NLS-1$
+            .column("isolated_dwelling",                textType)            //$NON-NLS-1$
+                                                                             
+            .column("neighbourhood",                    textType)            //$NON-NLS-1$
+            .column("allotments",                       textType)            //$NON-NLS-1$
+            .column("quarter",                          textType)            //$NON-NLS-1$
+                                                                             
+            .column("city_block",                       textType)            //$NON-NLS-1$
+            .column("residential",                      textType)            //$NON-NLS-1$
+            .column("farm",                             textType)            //$NON-NLS-1$
+            .column("farmyard",                         textType)            //$NON-NLS-1$
+            .column("industrial",                       textType)            //$NON-NLS-1$
+            .column("commercial",                       textType)            //$NON-NLS-1$
+            .column("retail",                           textType)            //$NON-NLS-1$
+                                                                             
+            .column("road",                             textType)            //$NON-NLS-1$
+                                                                             
+            .column("house_number",                     textType)            //$NON-NLS-1$
+            .column("house_name",                       textType)            //$NON-NLS-1$
+                                                                             
+            .column("aerialway",                        textType)            //$NON-NLS-1$
+            .column("aeroway",                          textType)            //$NON-NLS-1$
+            .column("amenity",                          textType)            //$NON-NLS-1$
+            .column("boundary",                         textType)            //$NON-NLS-1$
+            .column("bridge",                           textType)            //$NON-NLS-1$
+            .column("club",                             textType)            //$NON-NLS-1$
+            .column("craft",                            textType)            //$NON-NLS-1$
+            .column("emergency",                        textType)            //$NON-NLS-1$
+            .column("historic",                         textType)            //$NON-NLS-1$
+            .column("landuse",                          textType)            //$NON-NLS-1$
+            .column("leisure",                          textType)            //$NON-NLS-1$
+            .column("man_made",                         textType)            //$NON-NLS-1$
+            .column("military",                         textType)            //$NON-NLS-1$
+            .column("mountain_pass",                    textType)            //$NON-NLS-1$
+                                                                             
+            // fix for ERROR 42X01: "natural" is a reserved SQL keyword      
+            .column("natural2",                         textType)            //$NON-NLS-1$
+            .column("office",                           textType)            //$NON-NLS-1$
+            .column("place",                            textType)            //$NON-NLS-1$
+            .column("railway",                          textType)            //$NON-NLS-1$
+            .column("shop",                             textType)            //$NON-NLS-1$
+            .column("tourism",                          textType)            //$NON-NLS-1$
+            .column("tunnel",                           textType)            //$NON-NLS-1$
+            .column("waterway",                         textType)            //$NON-NLS-1$
+                                                                             
+            .column("postcode",                         textType)            //$NON-NLS-1$
 
             .build();
 

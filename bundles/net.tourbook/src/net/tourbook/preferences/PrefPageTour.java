@@ -18,7 +18,6 @@ package net.tourbook.preferences;
 import net.tourbook.Messages;
 import net.tourbook.application.TourbookPlugin;
 import net.tourbook.common.UI;
-import net.tourbook.database.ExternalDatabase;
 import net.tourbook.database.ExternalSqlConfigUI;
 import net.tourbook.database.TourDatabase;
 import net.tourbook.tour.TourLogManager;
@@ -91,7 +90,7 @@ public class PrefPageTour extends PreferencePage implements IWorkbenchPreference
       // force to display the log view
       TourLogManager.showLogView(AutoOpenEvent.EXCEPTION);
 
-      ExternalDatabase.testConnection();
+//      ExternalDatabase.testConnection();
    }
 
    @Override

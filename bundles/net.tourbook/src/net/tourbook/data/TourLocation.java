@@ -100,8 +100,6 @@ public class TourLocation implements Serializable {
 
    private static final char          NL               = UI.NEW_LINE;
 
-   public static final int            DB_FIELD_LENGTH  = 1000;
-
    /**
     * TourLocation fields which are not displayed as location part
     */

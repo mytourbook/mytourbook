@@ -771,79 +771,79 @@ public class TourLocationManager {
       tourLocation.longitudeMinE6_Normalized = tourLocation.longitudeMinE6_Resized_Normalized = longitudeMinE6_Normalized;
       tourLocation.longitudeMaxE6_Normalized = tourLocation.longitudeMaxE6_Resized_Normalized = longitudeMaxE6_Normalized;
 
-      tourLocation.name                      = validString(osmLocation.name);
-      tourLocation.display_name              = validString(osmLocation.display_name);
+      tourLocation.name                      = osmLocation.name;
+      tourLocation.display_name              = osmLocation.display_name;
       tourLocation.zoomlevel                 = zoomlevel;
 
       if (osmAddress != null) {
 
-         tourLocation.continent              = validString(osmAddress.continent);
-         tourLocation.country                = validString(osmAddress.country);
-         tourLocation.country_code           = validString(osmAddress.country_code);
+         tourLocation.continent              = osmAddress.continent;
+         tourLocation.country                = osmAddress.country;
+         tourLocation.country_code           = osmAddress.country_code;
 
-         tourLocation.region                 = validString(osmAddress.region);
-         tourLocation.state                  = validString(osmAddress.state);
-         tourLocation.state_district         = validString(osmAddress.state_district);
-         tourLocation.county                 = validString(osmAddress.county);
+         tourLocation.region                 = osmAddress.region;
+         tourLocation.state                  = osmAddress.state;
+         tourLocation.state_district         = osmAddress.state_district;
+         tourLocation.county                 = osmAddress.county;
 
-         tourLocation.municipality           = validString(osmAddress.municipality);
-         tourLocation.city                   = validString(osmAddress.city);
-         tourLocation.town                   = validString(osmAddress.town);
-         tourLocation.village                = validString(osmAddress.village);
-         tourLocation.postcode               = validString(osmAddress.postcode);
+         tourLocation.municipality           = osmAddress.municipality;
+         tourLocation.city                   = osmAddress.city;
+         tourLocation.town                   = osmAddress.town;
+         tourLocation.village                = osmAddress.village;
+         tourLocation.postcode               = osmAddress.postcode;
 
-         tourLocation.road                   = validString(osmAddress.road);
-         tourLocation.house_number           = validString(osmAddress.house_number);
-         tourLocation.house_name             = validString(osmAddress.house_name);
+         tourLocation.road                   = osmAddress.road;
+         tourLocation.house_number           = osmAddress.house_number;
+         tourLocation.house_name             = osmAddress.house_name;
 
          // Area I
-         tourLocation.city_district          = validString(osmAddress.city_district);
-         tourLocation.district               = validString(osmAddress.district);
-         tourLocation.borough                = validString(osmAddress.borough);
-         tourLocation.suburb                 = validString(osmAddress.suburb);
-         tourLocation.subdivision            = validString(osmAddress.subdivision);
+         tourLocation.city_district          = osmAddress.city_district;
+         tourLocation.district               = osmAddress.district;
+         tourLocation.borough                = osmAddress.borough;
+         tourLocation.suburb                 = osmAddress.suburb;
+         tourLocation.subdivision            = osmAddress.subdivision;
 
          // Area II
-         tourLocation.hamlet                 = validString(osmAddress.hamlet);
-         tourLocation.croft                  = validString(osmAddress.croft);
-         tourLocation.isolated_dwelling      = validString(osmAddress.isolated_dwelling);
+         tourLocation.hamlet                 = osmAddress.hamlet;
+         tourLocation.croft                  = osmAddress.croft;
+         tourLocation.isolated_dwelling      = osmAddress.isolated_dwelling;
 
          // Area III
-         tourLocation.neighbourhood          = validString(osmAddress.neighbourhood);
-         tourLocation.allotments             = validString(osmAddress.allotments);
-         tourLocation.quarter                = validString(osmAddress.quarter);
+         tourLocation.neighbourhood          = osmAddress.neighbourhood;
+         tourLocation.allotments             = osmAddress.allotments;
+         tourLocation.quarter                = osmAddress.quarter;
 
          // Area IV
-         tourLocation.city_block             = validString(osmAddress.city_block);
-         tourLocation.residential            = validString(osmAddress.residential);
-         tourLocation.farm                   = validString(osmAddress.farm);
-         tourLocation.farmyard               = validString(osmAddress.farmyard);
-         tourLocation.industrial             = validString(osmAddress.industrial);
-         tourLocation.commercial             = validString(osmAddress.commercial);
-         tourLocation.retail                 = validString(osmAddress.retail);
+         tourLocation.city_block             = osmAddress.city_block;
+         tourLocation.residential            = osmAddress.residential;
+         tourLocation.farm                   = osmAddress.farm;
+         tourLocation.farmyard               = osmAddress.farmyard;
+         tourLocation.industrial             = osmAddress.industrial;
+         tourLocation.commercial             = osmAddress.commercial;
+         tourLocation.retail                 = osmAddress.retail;
 
-         tourLocation.aerialway              = validString(osmAddress.aerialway);
-         tourLocation.aeroway                = validString(osmAddress.aeroway);
-         tourLocation.amenity                = validString(osmAddress.amenity);
-         tourLocation.boundary               = validString(osmAddress.boundary);
-         tourLocation.bridge                 = validString(osmAddress.bridge);
-         tourLocation.club                   = validString(osmAddress.club);
-         tourLocation.craft                  = validString(osmAddress.craft);
-         tourLocation.emergency              = validString(osmAddress.emergency);
-         tourLocation.historic               = validString(osmAddress.historic);
-         tourLocation.landuse                = validString(osmAddress.landuse);
-         tourLocation.leisure                = validString(osmAddress.leisure);
-         tourLocation.man_made               = validString(osmAddress.man_made);
-         tourLocation.military               = validString(osmAddress.military);
-         tourLocation.mountain_pass          = validString(osmAddress.mountain_pass);
-         tourLocation.natural2               = validString(osmAddress.natural2);
-         tourLocation.office                 = validString(osmAddress.office);
-         tourLocation.place                  = validString(osmAddress.place);
-         tourLocation.railway                = validString(osmAddress.railway);
-         tourLocation.shop                   = validString(osmAddress.shop);
-         tourLocation.tourism                = validString(osmAddress.tourism);
-         tourLocation.tunnel                 = validString(osmAddress.tunnel);
-         tourLocation.waterway               = validString(osmAddress.waterway);
+         tourLocation.aerialway              = osmAddress.aerialway;
+         tourLocation.aeroway                = osmAddress.aeroway;
+         tourLocation.amenity                = osmAddress.amenity;
+         tourLocation.boundary               = osmAddress.boundary;
+         tourLocation.bridge                 = osmAddress.bridge;
+         tourLocation.club                   = osmAddress.club;
+         tourLocation.craft                  = osmAddress.craft;
+         tourLocation.emergency              = osmAddress.emergency;
+         tourLocation.historic               = osmAddress.historic;
+         tourLocation.landuse                = osmAddress.landuse;
+         tourLocation.leisure                = osmAddress.leisure;
+         tourLocation.man_made               = osmAddress.man_made;
+         tourLocation.military               = osmAddress.military;
+         tourLocation.mountain_pass          = osmAddress.mountain_pass;
+         tourLocation.natural2               = osmAddress.natural2;
+         tourLocation.office                 = osmAddress.office;
+         tourLocation.place                  = osmAddress.place;
+         tourLocation.railway                = osmAddress.railway;
+         tourLocation.shop                   = osmAddress.shop;
+         tourLocation.tourism                = osmAddress.tourism;
+         tourLocation.tunnel                 = osmAddress.tunnel;
+         tourLocation.waterway               = osmAddress.waterway;
       }
 
 // SET_FORMATTING_ON
@@ -2002,7 +2002,7 @@ public class TourLocationManager {
     */
    public static void setLocationIntoTour(final String label, final TourLocation tourLocation) {
 
-      final String locationLabel = validString(label);
+      final String locationLabel = label;
       final long locationId = tourLocation.getLocationId();
 
       PreparedStatement stmtStart = null;
@@ -2562,22 +2562,6 @@ public class TourLocationManager {
 
          // this must be fired in the UI thread
          TourManager.fireEvent(TourEventId.TOUR_CHANGED, tourEvent);
-      }
-   }
-
-   private static String validString(final String stringValue) {
-
-      if (stringValue == null) {
-
-         return null;
-
-      } else if (stringValue.length() <= TourLocation.DB_FIELD_LENGTH) {
-
-         return stringValue;
-
-      } else {
-
-         return stringValue.substring(0, TourLocation.DB_FIELD_LENGTH);
       }
    }
 
