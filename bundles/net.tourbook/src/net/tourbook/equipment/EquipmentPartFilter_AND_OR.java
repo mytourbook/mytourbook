@@ -120,8 +120,8 @@ public class EquipmentPartFilter_AND_OR {
 
                         + sqlEquipmentID //
 
-                        + "   AND partOR.ISCOLLATE = TRUE" + NL //                                          //$NON-NLS-1$
-                        + "   AND partOR.PARTID IN (" + sqlParameters + ")" + NL //                         //$NON-NLS-1$ //$NON-NLS-2$
+                        + "   AND partOR.ISCOLLATE = " + TourDatabase.getSqlDialect().booleanDefault(true) + NL //   //$NON-NLS-1$
+                        + "   AND partOR.PARTID IN (" + sqlParameters + ")" + NL //                                  //$NON-NLS-1$ //$NON-NLS-2$
 
                         + "   AND TourData.TourStartTime >= partOR.dateCollateFrom" + NL //                 //$NON-NLS-1$
                         + "   AND TourData.TourStartTime < partOR.dateCollateUntil" + NL //                 //$NON-NLS-1$
@@ -152,12 +152,12 @@ public class EquipmentPartFilter_AND_OR {
 
                   final String joinPart = UI.EMPTY_STRING
 
-                        + "JOIN " + tEqPart + " AS " + partName + NL //                                           //$NON-NLS-1$ //$NON-NLS-2$
-                        + "   ON  " + partName + ".EQUIPMENT_EQUIPMENTID = jTdEq.EQUIPMENT_EQUIPMENTID" + NL //    //$NON-NLS-1$ //$NON-NLS-2$
-                        + "   AND " + partName + ".PARTID = ?" + NL //                                            //$NON-NLS-1$ //$NON-NLS-2$
-                        + "   AND " + partName + ".ISCOLLATE = TRUE" + NL //                                      //$NON-NLS-1$ //$NON-NLS-2$
-                        + "   AND TourData.TourStartTime >= " + partName + ".dateCollateFrom" + NL //             //$NON-NLS-1$ //$NON-NLS-2$
-                        + "   AND TourData.TourStartTime < " + partName + ".dateCollateUntil" + NL //             //$NON-NLS-1$ //$NON-NLS-2$
+                        + "JOIN " + tEqPart + " AS " + partName + NL //                                                          //$NON-NLS-1$ //$NON-NLS-2$
+                        + "   ON  " + partName + ".EQUIPMENT_EQUIPMENTID = jTdEq.EQUIPMENT_EQUIPMENTID" + NL //                  //$NON-NLS-1$ //$NON-NLS-2$
+                        + "   AND " + partName + ".PARTID = ?" + NL //                                                           //$NON-NLS-1$ //$NON-NLS-2$
+                        + "   AND " + partName + ".ISCOLLATE = " + TourDatabase.getSqlDialect().booleanDefault(true) + NL //     //$NON-NLS-1$ //$NON-NLS-2$
+                        + "   AND TourData.TourStartTime >= " + partName + ".dateCollateFrom" + NL //                            //$NON-NLS-1$ //$NON-NLS-2$
+                        + "   AND TourData.TourStartTime < " + partName + ".dateCollateUntil" + NL //                            //$NON-NLS-1$ //$NON-NLS-2$
                   ;
 
                   sbAllParts.append(joinPart);
@@ -176,7 +176,7 @@ public class EquipmentPartFilter_AND_OR {
                      // Pre-filter: equipment that has ALL n parts with ISCOLLATE=TRUE
                      + "   SELECT EQUIPMENT_EQUIPMENTID" + NL //                                                  //$NON-NLS-1$
                      + "   FROM " + tEqPart + NL //                                                               //$NON-NLS-1$
-                     + "   WHERE ISCOLLATE = TRUE" + NL //                                                        //$NON-NLS-1$
+                     + "   WHERE ISCOLLATE = " + TourDatabase.getSqlDialect().booleanDefault(true) + NL //        //$NON-NLS-1$
                      + "     AND PARTID IN (" + allSqlPartIDParameters + ")" + NL //                              //$NON-NLS-1$ //$NON-NLS-2$
                      + "   GROUP BY EQUIPMENT_EQUIPMENTID" + NL //                                                //$NON-NLS-1$
                      + "   HAVING COUNT(DISTINCT PARTID) = ?" + NL //                                             //$NON-NLS-1$

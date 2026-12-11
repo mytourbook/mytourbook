@@ -201,8 +201,8 @@ public class TVIEquipmentView_Equipment_Year extends TVIEquipmentView_Item {
 
                + appFilter.getWhereClause()
 
-               + "WHERE equipment.iscollate = TRUE" + NL //                                     //$NON-NLS-1$
-               + "   AND equipment.equipmentID = ?" + NL //                                     //$NON-NLS-1$
+               + "WHERE equipment.iscollate = " + TourDatabase.getSqlDialect().booleanDefault(true) + NL //    //$NON-NLS-1$
+               + "   AND equipment.equipmentID = ?" + NL //                                                    //$NON-NLS-1$
 
                + "GROUP BY " //                                                                 //$NON-NLS-1$
                + "   TourData.StartYear," + NL //                                               //$NON-NLS-1$
@@ -307,8 +307,8 @@ public class TVIEquipmentView_Equipment_Year extends TVIEquipmentView_Item {
                + "LEFT JOIN " + TourDatabase.TABLE_TOUR_MARKER + " AS Tmarker" //                  //$NON-NLS-1$ //$NON-NLS-2$
                + "  ON TourData.tourId = Tmarker.TourData_tourId" + NL //                          //$NON-NLS-1$
 
-               + "WHERE equipment.isCollate = TRUE" + NL //                                        //$NON-NLS-1$
-               + "   AND equipment.equipmentID = ?" + NL //                                        //$NON-NLS-1$
+               + "WHERE equipment.isCollate = " + TourDatabase.getSqlDialect().booleanDefault(true) + NL //    //$NON-NLS-1$
+               + "   AND equipment.equipmentID = ?" + NL //                                                    //$NON-NLS-1$
 
                + "ORDER BY TourData.tourstarttime" + NL //                                         //$NON-NLS-1$
 

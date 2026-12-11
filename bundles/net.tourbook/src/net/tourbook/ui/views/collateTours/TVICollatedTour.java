@@ -58,7 +58,7 @@ public abstract class TVICollatedTour extends TreeViewerItem implements ITourIte
 
             + "   AVG( CASE WHEN AVGPULSE = 0         THEN NULL ELSE AVGPULSE END)," + NL //                                     10 //$NON-NLS-1$
             + "   AVG( CASE WHEN AVGCADENCE = 0       THEN NULL ELSE AVGCADENCE END )," + NL //                                  11 //$NON-NLS-1$
-            + "   AVG( CASE WHEN weather_Temperature_Average_Device = 0 THEN NULL ELSE CAST(weather_Temperature_Average_Device AS DOUBLE PRECISION) / TemperatureScale END )," + NL //   12   //$NON-NLS-1$
+            + "   AVG( CASE WHEN weather_Temperature_Average_Device = 0 THEN NULL ELSE (weather_Temperature_Average_Device * 1.0) / TemperatureScale END )," + NL //   12   //$NON-NLS-1$
             + "   AVG( CASE WHEN WEATHER_WIND_DIRECTION = 0             THEN NULL ELSE WEATHER_WIND_DIRECTION END )," + NL //    13 //$NON-NLS-1$
             + "   AVG( CASE WHEN WEATHER_WIND_SPEED = 0                 THEN NULL ELSE WEATHER_WIND_SPEED END )," + NL //        14 //$NON-NLS-1$
             + "   AVG( CASE WHEN RESTPULSE = 0                          THEN NULL ELSE RESTPULSE END )," + NL //                 15 //$NON-NLS-1$

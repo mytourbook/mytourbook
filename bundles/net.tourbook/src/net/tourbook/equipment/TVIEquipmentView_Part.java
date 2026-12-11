@@ -193,7 +193,7 @@ public class TVIEquipmentView_Part extends TVIEquipmentView_Item {
                + "LEFT JOIN " + TourDatabase.TABLE_TOUR_MARKER + " AS Tmarker" //                        //$NON-NLS-1$ //$NON-NLS-2$
                + "  ON TourData.tourId = Tmarker.TourData_tourId" + NL //                                //$NON-NLS-1$
 
-               + "WHERE part.isCollate = TRUE" + NL //                                                   //$NON-NLS-1$
+               + "WHERE part.isCollate = " + TourDatabase.getSqlDialect().booleanDefault(true) + NL //   //$NON-NLS-1$
                + "  AND part.partID    = ?" + NL //                                                      //$NON-NLS-1$
 
                + appFilter.getWhereClause()

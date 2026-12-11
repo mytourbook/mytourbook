@@ -259,7 +259,7 @@ public class EquipmentLoader {
 
                + appFilter.getWhereClause()
 
-               + "WHERE equip.isCollate = true" + NL //                                            //$NON-NLS-1$
+               + "WHERE equip.isCollate = " + TourDatabase.getSqlDialect().booleanDefault(true) + NL //$NON-NLS-1$
 
                + "GROUP BY equip.EQUIPMENTID" + NL //                                              //$NON-NLS-1$
 
@@ -597,7 +597,7 @@ public class EquipmentLoader {
 
                + "   COUNT(*) AS Num_Tours," + NL //                                               //$NON-NLS-1$
 
-               + TVIEquipmentView_Item.getSQL_SUM_COLUMNS("tdFields", 3) //                                              //$NON-NLS-1$
+               + TVIEquipmentView_Item.getSQL_SUM_COLUMNS("tdFields", 3) //                        //$NON-NLS-1$
 
                + "FROM" + NL //                                                                    //$NON-NLS-1$
                + "(" + NL //                                                                       //$NON-NLS-1$
@@ -607,7 +607,7 @@ public class EquipmentLoader {
                // the part filter can create duplicated tour ids
                + "      DISTINCT TourData.TourID," + NL //                                         //$NON-NLS-1$
 
-               + TVIEquipmentView_Item.getSQL_SUM_TOUR_COLUMNS("TourData", 6) //                                         //$NON-NLS-1$
+               + TVIEquipmentView_Item.getSQL_SUM_TOUR_COLUMNS("TourData", 6) //                   //$NON-NLS-1$
 
                + "   FROM " + TourDatabase.TABLE_EQUIPMENT_PART + " AS part" + NL //               //$NON-NLS-1$ //$NON-NLS-2$
 
@@ -622,8 +622,8 @@ public class EquipmentLoader {
                + appFilter.getWhereClause()
                + partFilter_AND_OR.getSqlString()
 
-               + "   WHERE part.isCollate = TRUE" + NL //                                          //$NON-NLS-1$
-               + "     AND part.partID    = ?" + NL //                                             //$NON-NLS-1$
+               + "   WHERE part.isCollate = " + TourDatabase.getSqlDialect().booleanDefault(true) + NL //   //$NON-NLS-1$
+               + "     AND part.partID    = ?" + NL //                                                      //$NON-NLS-1$
 
                + partFilter_NOT.getSqlString()
 

@@ -1104,9 +1104,9 @@ public class NatTable_DataLoader {
        */
       case TableColumnFactory.WEATHER_AIR_QUALITY_ID:                return "weather_AirQuality";                                   //$NON-NLS-1$
       case TableColumnFactory.WEATHER_CLOUDS_ID:                     return "weather_Clouds";   // an icon is displayed             //$NON-NLS-1$
-      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_ID:            return "(CAST(weather_Temperature_Average AS DOUBLE PRECISION) / temperatureScale)"; //$NON-NLS-1$
+      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_ID:            return "((weather_Temperature_Average * 1.0) / temperatureScale)"; //$NON-NLS-1$
       case TableColumnFactory.WEATHER_TEMPERATURE_AVG_COMBINED_ID:   return FIELD_WITHOUT_SORTING;
-      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_DEVICE_ID:     return "(CAST(weather_Temperature_Average_Device AS DOUBLE PRECISION) / temperatureScale)"; //$NON-NLS-1$
+      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_DEVICE_ID:     return "((weather_Temperature_Average_Device * 1.0) / temperatureScale)"; //$NON-NLS-1$
       case TableColumnFactory.WEATHER_TEMPERATURE_MIN_ID:            return "weather_Temperature_Min";                              //$NON-NLS-1$
       case TableColumnFactory.WEATHER_TEMPERATURE_MIN_COMBINED_ID:   return FIELD_WITHOUT_SORTING;
       case TableColumnFactory.WEATHER_TEMPERATURE_MIN_DEVICE_ID:     return "weather_Temperature_Min_Device";                       //$NON-NLS-1$

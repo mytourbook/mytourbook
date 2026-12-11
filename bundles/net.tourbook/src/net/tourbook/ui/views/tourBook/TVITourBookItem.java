@@ -348,8 +348,8 @@ public abstract class TVITourBookItem extends TreeViewerItem implements ITourIte
          + "$i_MAX(         $db_MaxAltitude)                               AS MaxAltitude," + NL //                  7  //$NON-NLS-1$
          + "$i_MAX(         $db_MaxPulse)                                  AS MaxPulse," + NL //                     8  //$NON-NLS-1$
          + "$i_AVG( NULLIF( $db_AvgPulse, 0))                              AS AveragePulse," + NL //                 9  //$NON-NLS-1$
-         + "$i_AVG( CAST( 	NULLIF($db_AvgCadence, 0) AS DOUBLE PRECISION) * $db_CadenceMultiplier)                         AS AverageCadence," + NL //              10 //$NON-NLS-1$
-         + "$i_AVG( CAST( 	NULLIF($db_Weather_Temperature_Average_Device, 0) AS DOUBLE PRECISION) / $db_TemperatureScale)  AS AverageDeviceTemperature," + NL //    11 //$NON-NLS-1$
+         + "$i_AVG((NULLIF( $db_AvgCadence, 0) * 1.0) * $db_CadenceMultiplier)                         AS AverageCadence," + NL //              10 //$NON-NLS-1$
+         + "$i_AVG((NULLIF( $db_Weather_Temperature_Average_Device, 0) * 1.0) / $db_TemperatureScale)  AS AverageDeviceTemperature," + NL //    11 //$NON-NLS-1$
          + "$i_AVG( NULLIF( $db_Weather_Wind_Direction, 0))                AS AverageWindDirection," + NL //         12 //$NON-NLS-1$
          + "$i_AVG( NULLIF( $db_Weather_Wind_Speed, 0))                    AS AverageWindSpeed," + NL //             13 //$NON-NLS-1$
          + "$i_AVG( NULLIF( $db_RestPulse, 0))                             AS AverageRestPulse," + NL //             14 //$NON-NLS-1$
@@ -367,7 +367,7 @@ public abstract class TVITourBookItem extends TreeViewerItem implements ITourIte
          + "$i_MAX( NULLIF( $db_Weather_Temperature_Max_Device, 0))        AS MaximumDeviceTemperature," + NL //     26 //$NON-NLS-1$
          + "$i_SUM( CAST(   $db_tourDeviceTime_Recorded AS BIGINT))        AS TotalRecordedTime," + NL //            27 //$NON-NLS-1$
          + "$i_SUM( CAST(   $db_tourDeviceTime_Paused AS BIGINT))          AS TotalPausedTime," + NL //              28 //$NON-NLS-1$
-         + "$i_AVG( CAST(   NULLIF($db_Weather_Temperature_Average, 0) AS DOUBLE PRECISION) / $db_TemperatureScale) AS AverageTemperature," + NL //   29 //$NON-NLS-1$
+         + "$i_AVG((NULLIF( $db_Weather_Temperature_Average, 0) * 1.0) / $db_TemperatureScale) AS AverageTemperature," + NL //   29 //$NON-NLS-1$
          + "$i_SUM( CAST(   $db_numberOfPassedVehicles AS BIGINT))         AS TotalPassedVehicles," + NL //          30 //$NON-NLS-1$
          + "$i_SUM( CAST(   $db_nutrition_TotalCarbohydrates AS BIGINT))   AS TotalCarbohydrates" + NL //            31 //$NON-NLS-1$
       ;

@@ -1953,6 +1953,11 @@ public class TourDatabase {
       }
    }
 
+   public static ISqlDialect getSqlDialect() {
+      
+      return _sqlDialect;
+   }
+
    /**
     * @param tagCategoryId
     *
