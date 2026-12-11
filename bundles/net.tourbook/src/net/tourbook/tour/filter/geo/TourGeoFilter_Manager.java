@@ -157,6 +157,7 @@ public class TourGeoFilter_Manager {
     * @param geoLoaderData
     * @param allLatLonParts
     *           Contains lat/lon geo parts for the geo top/left to bottom/right area
+    *
     * @return Return SELECT statement for the lat/lon geo parts or <code>null</code> when geo parts
     *         are not available.
     *         <p>
@@ -381,7 +382,7 @@ public class TourGeoFilter_Manager {
 
       final String sqlWhere = UI.EMPTY_STRING
 
-            + " AND HasGeoData" + NL //$NON-NLS-1$
+            + " AND HasGeoData = " + TourDatabase.getSqlDialect().booleanDefault(true) + NL //$NON-NLS-1$
             + " AND TourId " + sqlIncludeExcludeGeoParts + " IN (" + sqlSelect_WithAllTourIds_FromGeoParts + ") "; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
       final SQLData tourFilterSQLData = new SQLData(sqlWhere, sqlParameters);
