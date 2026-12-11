@@ -4615,38 +4615,38 @@ public class TourDatabase {
             .column("lastModified",                     "BIGINT DEFAULT 0")  //$NON-NLS-1$ //$NON-NLS-2$
 
             .column("appliedName",                      textType)            //$NON-NLS-1$
-                                                                             
-            /*                                                               
-             * Address fields                                                
-             */                                                              
+
+            /*
+             * Address fields
+             */
             .column("continent",                        textType)            //$NON-NLS-1$
             .column("country",                          textType)            //$NON-NLS-1$
             .column("country_code",                     textType)            //$NON-NLS-1$
-                                                                             
+
             .column("region",                           textType)            //$NON-NLS-1$
             .column("state",                            textType)            //$NON-NLS-1$
             .column("state_district",                   textType)            //$NON-NLS-1$
             .column("county",                           textType)            //$NON-NLS-1$
-                                                                             
+
             .column("municipality",                     textType)            //$NON-NLS-1$
             .column("city",                             textType)            //$NON-NLS-1$
             .column("town",                             textType)            //$NON-NLS-1$
             .column("village",                          textType)            //$NON-NLS-1$
-                                                                             
+
             .column("city_district",                    textType)            //$NON-NLS-1$
             .column("district",                         textType)            //$NON-NLS-1$
             .column("borough",                          textType)            //$NON-NLS-1$
             .column("suburb",                           textType)            //$NON-NLS-1$
             .column("subdivision",                      textType)            //$NON-NLS-1$
-                                                                             
+
             .column("hamlet",                           textType)            //$NON-NLS-1$
             .column("croft",                            textType)            //$NON-NLS-1$
             .column("isolated_dwelling",                textType)            //$NON-NLS-1$
-                                                                             
+
             .column("neighbourhood",                    textType)            //$NON-NLS-1$
             .column("allotments",                       textType)            //$NON-NLS-1$
             .column("quarter",                          textType)            //$NON-NLS-1$
-                                                                             
+
             .column("city_block",                       textType)            //$NON-NLS-1$
             .column("residential",                      textType)            //$NON-NLS-1$
             .column("farm",                             textType)            //$NON-NLS-1$
@@ -4654,12 +4654,12 @@ public class TourDatabase {
             .column("industrial",                       textType)            //$NON-NLS-1$
             .column("commercial",                       textType)            //$NON-NLS-1$
             .column("retail",                           textType)            //$NON-NLS-1$
-                                                                             
+
             .column("road",                             textType)            //$NON-NLS-1$
-                                                                             
+
             .column("house_number",                     textType)            //$NON-NLS-1$
             .column("house_name",                       textType)            //$NON-NLS-1$
-                                                                             
+
             .column("aerialway",                        textType)            //$NON-NLS-1$
             .column("aeroway",                          textType)            //$NON-NLS-1$
             .column("amenity",                          textType)            //$NON-NLS-1$
@@ -4674,8 +4674,8 @@ public class TourDatabase {
             .column("man_made",                         textType)            //$NON-NLS-1$
             .column("military",                         textType)            //$NON-NLS-1$
             .column("mountain_pass",                    textType)            //$NON-NLS-1$
-                                                                             
-            // fix for ERROR 42X01: "natural" is a reserved SQL keyword      
+
+            // fix for ERROR 42X01: "natural" is a reserved SQL keyword
             .column("natural2",                         textType)            //$NON-NLS-1$
             .column("office",                           textType)            //$NON-NLS-1$
             .column("place",                            textType)            //$NON-NLS-1$
@@ -4684,7 +4684,7 @@ public class TourDatabase {
             .column("tourism",                          textType)            //$NON-NLS-1$
             .column("tunnel",                           textType)            //$NON-NLS-1$
             .column("waterway",                         textType)            //$NON-NLS-1$
-                                                                             
+
             .column("postcode",                         textType)            //$NON-NLS-1$
 
             .build();
@@ -5228,6 +5228,8 @@ public class TourDatabase {
    private Connection getConnection_NotPooled() throws SQLException {
 
       try {
+
+         logSqlCommand(SQL_DB_TOUR_DB_URL);
 
          return DriverManager.getConnection(SQL_DB_TOUR_DB_URL, SQL_DB_USERNAME, SQL_DB_PASSWORD);
 

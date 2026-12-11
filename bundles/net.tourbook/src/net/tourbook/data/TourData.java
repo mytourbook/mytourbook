@@ -8648,9 +8648,9 @@ public class TourData implements Comparable<Object>, IXmlSerializable, Serializa
 
       final PrintStream out = System.out;
 
-      out.println("----------------------------------------------------"); //$NON-NLS-1$
+      out.println("-- -------------------------------------------------"); //$NON-NLS-1$
       out.println("TOUR DATA"); //$NON-NLS-1$
-      out.println("----------------------------------------------------"); //$NON-NLS-1$
+      out.println("-- -------------------------------------------------"); //$NON-NLS-1$
 // out.println("Type: " + getDeviceTourType()); //$NON-NLS-1$
       out.println("Date:               " + startDay + UI.SYMBOL_DOT + startMonth + UI.SYMBOL_DOT + startYear); //$NON-NLS-1$
       out.println("Time:               " + startHour + UI.SYMBOL_COLON + startMinute); //$NON-NLS-1$

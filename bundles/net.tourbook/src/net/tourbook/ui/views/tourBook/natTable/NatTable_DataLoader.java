@@ -390,9 +390,9 @@ public class NatTable_DataLoader {
 
                + "--" + NL //                                                                            //$NON-NLS-1$
                + NL
-               + "---------------" + NL //                                                               //$NON-NLS-1$
+               + "-- ------------" + NL //                                                               //$NON-NLS-1$
                + "-- NatTable_DataLoader.fetchAllTourIds" + NL //                                        //$NON-NLS-1$
-               + "---------------" + NL //                                                               //$NON-NLS-1$
+               + "-- ------------" + NL //                                                               //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                              //$NON-NLS-1$
@@ -478,9 +478,9 @@ public class NatTable_DataLoader {
 
                   + "--" + NL //                                                                            //$NON-NLS-1$
                   + NL
-                  + "---------------" + NL //                                                               //$NON-NLS-1$
+                  + "-- ------------" + NL //                                                               //$NON-NLS-1$
                   + "-- NatTable_DataLoader.fetchNumberOfTours" + NL //                                     //$NON-NLS-1$
-                  + "---------------" + NL //                                                               //$NON-NLS-1$
+                  + "-- ------------" + NL //                                                               //$NON-NLS-1$
                   + NL
 
                   + "SELECT COUNT(DISTINCT TourData.TourID) as NumTours" + NL //    //$NON-NLS-1$
@@ -597,9 +597,9 @@ public class NatTable_DataLoader {
 
                + "--" + NL //                                                                            //$NON-NLS-1$
                + NL
-               + "---------------" + NL //                                                               //$NON-NLS-1$
+               + "-- ------------" + NL //                                                               //$NON-NLS-1$
                + "-- NatTable_DataLoader.fetchPagedTourItems" + NL //                                    //$NON-NLS-1$
-               + "---------------" + NL //                                                               //$NON-NLS-1$
+               + "-- ------------" + NL //                                                               //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                                  //$NON-NLS-1$

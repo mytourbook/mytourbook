@@ -187,9 +187,9 @@ public class TVITaggingView_Tag extends TVITaggingView_Item {
 
                + "--" + NL //                                                                      //$NON-NLS-1$
                + NL
-               + "--------------" + NL //                                                          //$NON-NLS-1$
+               + "-- -----------" + NL //                                                          //$NON-NLS-1$
                + "-- tag - tours" + NL //                                                                //$NON-NLS-1$
-               + "--------------" + NL //                                                          //$NON-NLS-1$
+               + "-- -----------" + NL //                                                          //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                                  //$NON-NLS-1$

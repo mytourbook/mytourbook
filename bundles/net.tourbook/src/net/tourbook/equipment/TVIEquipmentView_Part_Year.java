@@ -175,9 +175,9 @@ public class TVIEquipmentView_Part_Year extends TVIEquipmentView_Item {
 
                + "--" + NL //                                                                   //$NON-NLS-1$
                + NL
-               + "-----------------------" + NL //                                              //$NON-NLS-1$
+               + "-- --------------------" + NL //                                              //$NON-NLS-1$
                + "-- part - year - months" + NL //                                              //$NON-NLS-1$
-               + "-----------------------" + NL //                                              //$NON-NLS-1$
+               + "-- --------------------" + NL //                                              //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                               //$NON-NLS-1$
@@ -280,9 +280,9 @@ public class TVIEquipmentView_Part_Year extends TVIEquipmentView_Item {
 
                + "--" + NL //                                                                      //$NON-NLS-1$
                + NL
-               + "----------------------" + NL //                                                  //$NON-NLS-1$
+               + "-- -------------------" + NL //                                                  //$NON-NLS-1$
                + "-- part - year - tours" + NL //                                                  //$NON-NLS-1$
-               + "----------------------" + NL //                                                  //$NON-NLS-1$
+               + "-- -------------------" + NL //                                                  //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                                  //$NON-NLS-1$

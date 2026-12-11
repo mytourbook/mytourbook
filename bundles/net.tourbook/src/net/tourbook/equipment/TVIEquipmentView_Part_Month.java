@@ -179,9 +179,9 @@ public class TVIEquipmentView_Part_Month extends TVIEquipmentView_Item {
 
                + "--" + NL //                                                                         //$NON-NLS-1$
                + NL
-               + "-----------------------" + NL //                                                    //$NON-NLS-1$
+               + "-- --------------------" + NL //                                                    //$NON-NLS-1$
                + "-- part - month - tours" + NL //                                                    //$NON-NLS-1$
-               + "-----------------------" + NL //                                                    //$NON-NLS-1$
+               + "-- --------------------" + NL //                                                    //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                                     //$NON-NLS-1$

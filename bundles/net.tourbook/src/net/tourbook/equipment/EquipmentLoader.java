@@ -159,9 +159,9 @@ public class EquipmentLoader {
 
                + "--" + NL //                                                                   //$NON-NLS-1$
                + NL
-               + "----------------------------" + NL //                                         //$NON-NLS-1$
+               + "-- -------------------------" + NL //                                         //$NON-NLS-1$
                + "-- equipment sum - all tours" + NL //                                         //$NON-NLS-1$
-               + "----------------------------" + NL //                                         //$NON-NLS-1$
+               + "-- -------------------------" + NL //                                         //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                               //$NON-NLS-1$
@@ -235,9 +235,9 @@ public class EquipmentLoader {
 
                + "--" + NL //                                                                      //$NON-NLS-1$
                + NL
-               + "---------------------------------" + NL //                                       //$NON-NLS-1$
+               + "-- ------------------------------" + NL //                                       //$NON-NLS-1$
                + "-- equipment sum - collated tours" + NL //                                       //$NON-NLS-1$
-               + "---------------------------------" + NL //                                       //$NON-NLS-1$
+               + "-- ------------------------------" + NL //                                       //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                                  //$NON-NLS-1$
@@ -415,9 +415,9 @@ public class EquipmentLoader {
 
                + "--" + NL //                                                                      //$NON-NLS-1$
                + NL
-               + "-----------------------------" + NL //                                           //$NON-NLS-1$
+               + "-- --------------------------" + NL //                                           //$NON-NLS-1$
                + "-- equipment sum - from parts" + NL //                                           //$NON-NLS-1$
-               + "-----------------------------" + NL //                                           //$NON-NLS-1$
+               + "-- --------------------------" + NL //                                           //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                                  //$NON-NLS-1$
@@ -588,9 +588,9 @@ public class EquipmentLoader {
 
                + "--" + NL //                                                                      //$NON-NLS-1$
                + NL
-               + "-----------" + NL //                                                             //$NON-NLS-1$
+               + "-- --------" + NL //                                                             //$NON-NLS-1$
                + "-- part sum" + NL //                                                             //$NON-NLS-1$
-               + "-----------" + NL //                                                             //$NON-NLS-1$
+               + "-- --------" + NL //                                                             //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                                  //$NON-NLS-1$

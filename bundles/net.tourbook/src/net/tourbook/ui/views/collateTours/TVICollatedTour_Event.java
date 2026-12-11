@@ -62,9 +62,9 @@ public class TVICollatedTour_Event extends TVICollatedTour {
 
             + "--" + NL //                                                    //$NON-NLS-1$
             + NL
-            + "--------------------------" + NL //                            //$NON-NLS-1$
+            + "-- -----------------------" + NL //                            //$NON-NLS-1$
             + "-- collated - tour details" + NL //                            //$NON-NLS-1$
-            + "--------------------------" + NL //                            //$NON-NLS-1$
+            + "-- -----------------------" + NL //                            //$NON-NLS-1$
             + NL
 
             + "SELECT" + NL //                                                //$NON-NLS-1$

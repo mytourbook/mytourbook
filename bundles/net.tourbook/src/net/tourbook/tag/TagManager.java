@@ -527,9 +527,9 @@ public class TagManager {
 
             + "--" + NL //                                                                      //$NON-NLS-1$
             + NL
-            + "---------------------------" + NL //                                             //$NON-NLS-1$
+            + "-- ------------------------" + NL //                                             //$NON-NLS-1$
             + "-- tags - tours accumulated" + NL //                                             //$NON-NLS-1$
-            + "---------------------------" + NL //                                             //$NON-NLS-1$
+            + "-- ------------------------" + NL //                                             //$NON-NLS-1$
             + NL
 
             + "SELECT" + NL //                                                                  //$NON-NLS-1$

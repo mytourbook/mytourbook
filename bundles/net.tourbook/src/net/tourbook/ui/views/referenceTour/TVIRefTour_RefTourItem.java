@@ -133,9 +133,9 @@ public class TVIRefTour_RefTourItem extends TVIRefTour_TourItem {
 
             + "--" + NL //                                                                         //$NON-NLS-1$
             + NL
-            + "-------------------" + NL //                                                        //$NON-NLS-1$
+            + "-- ----------------" + NL //                                                        //$NON-NLS-1$
             + "-- ref tour - tours" + NL //                                                        //$NON-NLS-1$
-            + "-------------------" + NL //                                                        //$NON-NLS-1$
+            + "-- ----------------" + NL //                                                        //$NON-NLS-1$
             + NL
 
             + "SELECT" + NL //                                                                     //$NON-NLS-1$

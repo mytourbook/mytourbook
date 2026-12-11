@@ -84,9 +84,9 @@ public class TVITourBookRoot extends TVITourBookItem {
 
                + "--" + NL //                                        //$NON-NLS-1$
                + NL
-               + "---------------" + NL //                           //$NON-NLS-1$
+               + "-- ------------" + NL //                           //$NON-NLS-1$
                + "-- TVITourBookRoot.fetchChildren" + NL //          //$NON-NLS-1$
-               + "---------------" + NL //                           //$NON-NLS-1$
+               + "-- ------------" + NL //                           //$NON-NLS-1$
                + NL
 
                + "WITH tdFields AS " + NL //                         //$NON-NLS-1$

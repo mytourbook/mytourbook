@@ -909,9 +909,9 @@ public class EquipmentManager {
 
             + "--" + NL //                                                                         //$NON-NLS-1$
             + NL
-            + "--------------------------------" + NL //                                           //$NON-NLS-1$
+            + "-- -----------------------------" + NL //                                           //$NON-NLS-1$
             + "-- equipment - tours accumulated" + NL //                                           //$NON-NLS-1$
-            + "--------------------------------" + NL //                                           //$NON-NLS-1$
+            + "-- -----------------------------" + NL //                                           //$NON-NLS-1$
             + NL
 
             + "SELECT" + NL //                                                                     //$NON-NLS-1$

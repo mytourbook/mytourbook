@@ -85,9 +85,9 @@ public class TVICollatedTour_Root extends TVICollatedTour {
 
             + "--" + NL //                                                    //$NON-NLS-1$
             + NL
-            + "---------------------" + NL //                                 //$NON-NLS-1$
+            + "-- ------------------" + NL //                                 //$NON-NLS-1$
             + "-- collated - events" + NL //                                  //$NON-NLS-1$
-            + "---------------------" + NL //                                 //$NON-NLS-1$
+            + "-- ------------------" + NL //                                 //$NON-NLS-1$
             + NL
 
             + "SELECT" + NL //                                                //$NON-NLS-1$
@@ -221,9 +221,9 @@ public class TVICollatedTour_Root extends TVICollatedTour {
 
             + "--" + NL //                                                 //$NON-NLS-1$
             + NL
-            + "------------------------" + NL //                           //$NON-NLS-1$
+            + "-- ---------------------" + NL //                           //$NON-NLS-1$
             + "-- collated - event sums" + NL //                           //$NON-NLS-1$
-            + "------------------------" + NL //                           //$NON-NLS-1$
+            + "-- ---------------------" + NL //                           //$NON-NLS-1$
             + NL
 
             + "SELECT" + NL //                                             //$NON-NLS-1$

@@ -288,9 +288,9 @@ public class TVIEquipmentView_Equipment extends TVIEquipmentView_Item {
 
                + "--" + NL //                                                                   //$NON-NLS-1$
                + NL
-               + "--------------------" + NL //                                                 //$NON-NLS-1$
+               + "-- -----------------" + NL //                                                 //$NON-NLS-1$
                + "-- equipment - tours" + NL //                                                 //$NON-NLS-1$
-               + "--------------------" + NL //                                                 //$NON-NLS-1$
+               + "-- -----------------" + NL //                                                 //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                               //$NON-NLS-1$
@@ -450,9 +450,9 @@ public class TVIEquipmentView_Equipment extends TVIEquipmentView_Item {
 
                + "--" + NL //                                                                   //$NON-NLS-1$
                + NL
-               + "--------------------" + NL //                                                 //$NON-NLS-1$
+               + "-- -----------------" + NL //                                                 //$NON-NLS-1$
                + "-- equipment - years" + NL //                                                 //$NON-NLS-1$
-               + "--------------------" + NL //                                                 //$NON-NLS-1$
+               + "-- -----------------" + NL //                                                 //$NON-NLS-1$
                + NL
 
                + "SELECT" + NL //                                                               //$NON-NLS-1$
