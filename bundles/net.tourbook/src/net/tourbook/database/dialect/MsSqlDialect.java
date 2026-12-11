@@ -73,9 +73,9 @@ final class MsSqlDialect implements ISqlDialect {
    }
 
    @Override
-   public String limitOffsetClause(final int limit, final long offset) {
+   public String limitOffsetPlaceholders() {
       // Requires an ORDER BY clause on the SELECT statement
-      return "OFFSET " + offset + " ROWS FETCH NEXT " + limit + " ROWS ONLY";
+      return "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
    }
 
    @Override

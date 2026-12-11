@@ -37,6 +37,7 @@ import net.tourbook.common.util.SQL;
 import net.tourbook.common.util.SQLData;
 import net.tourbook.common.util.StatusUtil;
 import net.tourbook.database.TourDatabase;
+import net.tourbook.database.dialect.ISqlDialect;
 import net.tourbook.equipment.EquipmentPartFilter_AND_OR;
 import net.tourbook.equipment.EquipmentPartFilter_NOT;
 import net.tourbook.equipment.EquipmentViewerType;
@@ -583,6 +584,8 @@ public class NatTable_DataLoader {
        * probably because of concurrency !!!
        */
 
+      final ISqlDialect sqlDialect = TourDatabase.getSqlDialect();
+
       try (Connection conn = TourDatabase.getInstance().getConnection()) {
 
          final AppFilter appFilter = new AppFilter(AppFilter.ANY_APP_FILTERS);
@@ -637,7 +640,7 @@ public class NatTable_DataLoader {
 
                + "   " + createSql_Sorting_OrderBy() + NL //                                       //$NON-NLS-1$
 
-               + "   OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" + NL //                                 //$NON-NLS-1$
+               + "   " + sqlDialect.limitOffsetPlaceholders() + NL //                              //$NON-NLS-1$
 
                + ") AS tdFiltered" + NL //                                                         //$NON-NLS-1$
 
@@ -662,8 +665,7 @@ public class NatTable_DataLoader {
          nextIndex = partFilter_NOT       .setParameters(prepStmt, nextIndex);
 
          // set number of fetched parameters
-         prepStmt.setInt(nextIndex++, rowIndex);
-         prepStmt.setInt(nextIndex++, FETCH_SIZE);
+         nextIndex = sqlDialect.bindLimitOffset(prepStmt, nextIndex, FETCH_SIZE, rowIndex);
 
          long prevTourId = -1;
          HashSet<Long> allEquipmentIDs       = null;

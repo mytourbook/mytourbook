@@ -17,6 +17,7 @@ package net.tourbook.database.dialect;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -50,8 +51,46 @@ public interface ISqlDialect {
 
    String quoteIdentifier(String identifier);
    String pingQuery();
-   String limitOffsetClause(int limit, long offset);
    String restartIdentitySql(String table, String column, long currentMaxId);
+   
+   /**
+    * Returns the parameterized LIMIT/OFFSET SQL clause using {@code ?} placeholders.
+    * Note: Parameter order differs between dialects (LIMIT ? OFFSET ? vs OFFSET ? ROWS FETCH NEXT ? ROWS ONLY).
+    * Always use {@link #bindLimitOffset(java.sql.PreparedStatement, int, int, long)} to bind the values.
+    */
+   String limitOffsetPlaceholders();
+   
+   /**
+    * Binds limit and offset parameters in the exact order expected by {@link #limitOffsetPlaceholders()}.
+    *
+    * @param stmt
+    *           The prepared statement
+    * @param firstParamIndex
+    *           The 1-based JDBC parameter index of the first placeholder
+    * @param limit
+    *           Maximum number of rows to return
+    * @param offset
+    *           Number of rows to skip
+    * @return The next available 1-based JDBC parameter index ({@code firstParamIndex + 2})
+    */
+   default int bindLimitOffset(final PreparedStatement stmt,
+                               final int firstParamIndex,
+                               final int limit,
+                               final long offset) throws SQLException {
+   
+      if (type() == SqlDialectType.MSSQL) {
+         
+         stmt.setLong(firstParamIndex, offset);
+         stmt.setInt(firstParamIndex + 1, limit);
+         
+      } else {
+         
+         stmt.setInt(firstParamIndex, limit);
+         stmt.setLong(firstParamIndex + 1, offset);
+      }
+   
+      return firstParamIndex + 2;
+   }
 
    // --- Schema Migrations (updateDb_*) ---
 

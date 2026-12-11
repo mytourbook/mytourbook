@@ -1954,7 +1954,7 @@ public class TourDatabase {
    }
 
    public static ISqlDialect getSqlDialect() {
-      
+
       return _sqlDialect;
    }
 
@@ -2960,62 +2960,64 @@ public class TourDatabase {
 
    private static void saveTour_GeoParts(final TourData tourData) {
 
-//      final long startTime = System.nanoTime();
+//    final long startTime = System.nanoTime();
 
-      PreparedStatement deleteStmt = null;
-      PreparedStatement insertStmt = null;
+      final long tourId = tourData.getTourId();
+      final String deleteSql = "DELETE FROM " + TABLE_TOUR_GEO_PARTS + " WHERE tourId=?"; //$NON-NLS-1$ //$NON-NLS-2$
 
-      String sql = UI.EMPTY_STRING;
+      try (Connection conn = TourDatabase.getInstance().getConnection();
+            PreparedStatement deleteStmt = conn.prepareStatement(deleteSql)) {
 
-      int[] tourGeoParts = null;
+         final boolean originalAutoCommit = conn.getAutoCommit();
+         conn.setAutoCommit(false);
 
-      try (Connection conn = TourDatabase.getInstance().getConnection()) {
+         try {
 
-         final long tourId = tourData.getTourId();
+            /*
+             * Delete old geo parts
+             */
+            deleteStmt.setLong(1, tourId);
+            deleteStmt.executeUpdate();
 
-         /*
-          * Delete old geo parts
-          */
-         sql = "DELETE FROM " + TABLE_TOUR_GEO_PARTS + " WHERE tourId=?"; //$NON-NLS-1$ //$NON-NLS-2$
+            /*
+             * Save new geo parts
+             */
+            tourData.computeGeo_Grid();
+            final int[] tourGeoParts = tourData.geoGrid;
 
-         deleteStmt = conn.prepareStatement(sql);
-         deleteStmt.setLong(1, tourId);
-         deleteStmt.execute();
+            if (tourGeoParts != null && tourGeoParts.length > 0) {
 
-         /*
-          * Save new geo parts
-          */
-         tourData.computeGeo_Grid();
-         tourGeoParts = tourData.geoGrid;
+               final String insertSql = "INSERT INTO " + TABLE_TOUR_GEO_PARTS //$NON-NLS-1$
+                     + " (TourId, GeoPart)" //$NON-NLS-1$
+                     + " VALUES (?, ?)"; //$NON-NLS-1$
 
-         if (tourGeoParts != null) {
+               try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
 
-            sql = "INSERT INTO " + TABLE_TOUR_GEO_PARTS //$NON-NLS-1$
-                  + " (TourId, GeoPart)" //$NON-NLS-1$
-                  + " VALUES (?, ?)"; //$NON-NLS-1$
+                  for (final int geoPart : tourGeoParts) {
 
-            insertStmt = conn.prepareStatement(sql);
+                     insertStmt.setLong(1, tourId);
+                     insertStmt.setInt(2, geoPart);
+                     insertStmt.addBatch();
+                  }
 
-            conn.setAutoCommit(false);
-            {
-               for (final int geoPart : tourGeoParts) {
-
-                  insertStmt.setLong(1, tourId);
-                  insertStmt.setInt(2, geoPart);
-
-                  insertStmt.addBatch();
+                  insertStmt.executeBatch();
                }
-
-               insertStmt.executeBatch();
             }
+
             conn.commit();
+
+         } catch (final SQLException e) {
+
+            conn.rollback();
+            throw e;
+
+         } finally {
+
+            conn.setAutoCommit(originalAutoCommit);
          }
 
       } catch (final SQLException e) {
          UI.showSQLException(e);
-      } finally {
-         Util.closeSql(deleteStmt);
-         Util.closeSql(insertStmt);
       }
 
 //      System.out.println(

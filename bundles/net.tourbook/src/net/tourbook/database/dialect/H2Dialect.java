@@ -68,10 +68,10 @@ final class H2Dialect implements ISqlDialect {
    }
 
    @Override
-   public String limitOffsetClause(final int limit, final long offset) {
-      return "LIMIT " + limit + " OFFSET " + offset;
+   public String limitOffsetPlaceholders() {
+      return "LIMIT ? OFFSET ?";
    }
-
+   
    @Override
    public String restartIdentitySql(final String table, final String col, final long maxId) {
       return "ALTER TABLE " + table + " ALTER COLUMN " + col + " RESTART WITH " + (maxId + 1);

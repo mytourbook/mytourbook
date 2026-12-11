@@ -68,8 +68,8 @@ final class PostgreSqlDialect implements ISqlDialect {
    }
 
    @Override
-   public String limitOffsetClause(final int limit, final long offset) {
-      return "LIMIT " + limit + " OFFSET " + offset;
+   public String limitOffsetPlaceholders() {
+      return "LIMIT ? OFFSET ?";
    }
 
    @Override
