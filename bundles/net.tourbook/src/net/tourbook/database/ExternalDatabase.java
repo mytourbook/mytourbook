@@ -402,7 +402,6 @@ public class ExternalDatabase {
 
             TourLogManager.log_DEFAULT("Database server version: %s".formatted(dbVersion));
          }
-
-      } finally {}
+      }
    }
 }

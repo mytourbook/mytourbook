@@ -41,6 +41,7 @@ import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ThreadPoolExecutor;
 
 import net.tourbook.Messages;
@@ -2806,6 +2807,7 @@ public class TourDatabase {
       EntityManager em = TourDatabase.getInstance().getEntityManager();
 
       TourData persistedEntity = null;
+      boolean isNewTour = false;
 
       if (em != null) {
 
@@ -2829,6 +2831,7 @@ public class TourDatabase {
                   em.persist(tourData);
 
                   persistedEntity = tourData;
+                  isNewTour = true;
 
                } else {
 
@@ -2867,7 +2870,7 @@ public class TourDatabase {
 
          em.close();
 
-         saveTour_PostSaveActions(persistedEntity, tourData);
+         saveTour_PostSaveActions(persistedEntity, tourData, isNewTour);
       }
 
       return persistedEntity;
@@ -2892,6 +2895,7 @@ public class TourDatabase {
       final EntityManager em = TourDatabase.getInstance().getEntityManager();
 
       TourData persistedEntity = null;
+      boolean isNewTour = false;
 
       if (em != null) {
 
@@ -2916,6 +2920,7 @@ public class TourDatabase {
                   em.persist(tourData);
 
                   persistedEntity = tourData;
+                  isNewTour = true;
 
                } else {
 
@@ -2946,7 +2951,7 @@ public class TourDatabase {
          }
 
          // do post save actions for only ONE tour
-         saveTour_PostSaveActions_Concurrent_1_ForOneTour(persistedEntity, tourData);
+         saveTour_PostSaveActions_Concurrent_1_ForOneTour(persistedEntity, tourData, isNewTour);
 
          // !!! This method MUST be called AFTER all tours are saved !!!
          // !!! This method MUST be called AFTER all tours are saved !!!
@@ -2958,85 +2963,107 @@ public class TourDatabase {
       return persistedEntity;
    }
 
-   private static void saveTour_GeoParts(final TourData tourData) {
+   /**
+    * This method is now more complex than just for derby/h2 because there were concurrent issues
+    *
+    * @param tourData
+    * @param isNewTour
+    */
+   private static void saveTour_GeoParts(final TourData tourData, final boolean isNewTour) {
 
-//    final long startTime = System.nanoTime();
+      // Compute geo grid in memory before opening DB connection/locks
+      tourData.computeGeo_Grid();
+      final int[] tourGeoParts = tourData.geoGrid;
 
       final long tourId = tourData.getTourId();
       final String deleteSql = "DELETE FROM " + TABLE_TOUR_GEO_PARTS + " WHERE tourId=?"; //$NON-NLS-1$ //$NON-NLS-2$
 
-      try (Connection conn = TourDatabase.getInstance().getConnection();
-            PreparedStatement deleteStmt = conn.prepareStatement(deleteSql)) {
+      final int maxRetries = 10;
 
-         final boolean originalAutoCommit = conn.getAutoCommit();
-         conn.setAutoCommit(false);
+      for (int attempt = 1; attempt <= maxRetries; attempt++) {
 
-         try {
+         try (Connection conn = TourDatabase.getInstance().getConnection()) {
 
-            /*
-             * Delete old geo parts
-             */
-            deleteStmt.setLong(1, tourId);
-            deleteStmt.executeUpdate();
+            final boolean originalAutoCommit = conn.getAutoCommit();
+            final int originalIsolation = conn.getTransactionIsolation();
 
-            /*
-             * Save new geo parts
-             */
-            tourData.computeGeo_Grid();
-            final int[] tourGeoParts = tourData.geoGrid;
+            try {
 
-            if (tourGeoParts != null && tourGeoParts.length > 0) {
+               /*
+                * Delete old geo parts
+                */
 
-               final String insertSql = "INSERT INTO " + TABLE_TOUR_GEO_PARTS //$NON-NLS-1$
-                     + " (TourId, GeoPart)" //$NON-NLS-1$
-                     + " VALUES (?, ?)"; //$NON-NLS-1$
+               // Prevent InnoDB / SQL Server gap-lock deadlocks on concurrent DELETE + INSERT
+               if (originalIsolation > Connection.TRANSACTION_READ_COMMITTED) {
+                  conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+               }
 
-               try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
+               conn.setAutoCommit(false);
 
-                  for (final int geoPart : tourGeoParts) {
+               // Skip DELETE on first attempt if this is a brand-new tour
+               if (!isNewTour || attempt > 1) {
 
-                     insertStmt.setLong(1, tourId);
-                     insertStmt.setInt(2, geoPart);
-                     insertStmt.addBatch();
+                  try (PreparedStatement deleteStmt = conn.prepareStatement(deleteSql)) {
+                     deleteStmt.setLong(1, tourId);
+                     deleteStmt.executeUpdate();
                   }
+               }
 
-                  insertStmt.executeBatch();
+               /*
+                * Save new geo parts
+                */
+
+               if (tourGeoParts != null && tourGeoParts.length > 0) {
+
+                  final String insertSql = "INSERT INTO " + TABLE_TOUR_GEO_PARTS //$NON-NLS-1$
+                        + " (TourId, GeoPart)" //$NON-NLS-1$
+                        + " VALUES (?, ?)"; //$NON-NLS-1$
+
+                  try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
+                     for (final int geoPart : tourGeoParts) {
+                        insertStmt.setLong(1, tourId);
+                        insertStmt.setInt(2, geoPart);
+                        insertStmt.addBatch();
+                     }
+                     insertStmt.executeBatch();
+                  }
+               }
+
+               conn.commit();
+
+               return; // Success
+
+            } catch (final SQLException e) {
+
+               conn.rollback();
+
+               // Retry on deadlock (MariaDB/MySQL 40001, MSSQL 40001, Postgres 40P01)
+               if ("40001".equals(e.getSQLState()) || "40P01".equals(e.getSQLState())) { //$NON-NLS-1$ //$NON-NLS-2$
+                  if (attempt < maxRetries) {
+                     try {
+                        final long backoffMs = (20L * attempt) + ThreadLocalRandom.current().nextLong(10L, 40L);
+                        Thread.sleep(backoffMs);
+                     } catch (final InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        return;
+                     }
+                     continue;
+                  }
+               }
+               throw e;
+
+            } finally {
+               conn.setAutoCommit(originalAutoCommit);
+               if (conn.getTransactionIsolation() != originalIsolation) {
+                  conn.setTransactionIsolation(originalIsolation);
                }
             }
 
-            conn.commit();
-
          } catch (final SQLException e) {
-
-            conn.rollback();
-            throw e;
-
-         } finally {
-
-            conn.setAutoCommit(originalAutoCommit);
+            UI.showSQLException(e);
+            return;
          }
-
-      } catch (final SQLException e) {
-         UI.showSQLException(e);
       }
-
-//      System.out.println(
-//            String.format(
-//                  "%s" // tour date //$NON-NLS-1$
-//                        + "  %s tour" // tour time //$NON-NLS-1$
-//
-//                        + "  %5d time slices" // time slices //$NON-NLS-1$
-//                        + "  %5d parts" // parts //$NON-NLS-1$
-//                        + "  %5.2f ms", // sql time //$NON-NLS-1$
-//
-//                  TourManager.getTourDateShort(tourData),
-//                  TourManager.getTourTimeShort(tourData),
-//
-//                  tourData.timeSerie == null ? 0 : tourData.timeSerie.length,
-//                  tourGeoParts == null ? 0 : tourGeoParts.length,
-//                  (System.nanoTime() - startTime) / 1_000_000.0)
-//
-//      );
    }
 
    /**
@@ -3052,13 +3079,15 @@ public class TourDatabase {
       persistedEntity.tourLocationData_End = oldTourData.tourLocationData_End;
    }
 
-   private static void saveTour_PostSaveActions(final TourData persistedEntity, final TourData oldTourData) {
+   private static void saveTour_PostSaveActions(final TourData persistedEntity,
+                                                final TourData oldTourData,
+                                                final boolean isNewTour) {
 
       TourManager.getInstance().updateTourInCache(persistedEntity);
 
       updateCachedFields(persistedEntity);
 
-      saveTour_GeoParts(persistedEntity);
+      saveTour_GeoParts(persistedEntity, isNewTour);
       saveTour_KeepTransientValues(persistedEntity, oldTourData);
 
       /*
@@ -3075,15 +3104,17 @@ public class TourDatabase {
     *
     * @param persistedEntity
     * @param oldTourData
+    * @param isNewTour
     */
    private static void saveTour_PostSaveActions_Concurrent_1_ForOneTour(final TourData persistedEntity,
-                                                                        final TourData oldTourData) {
+                                                                        final TourData oldTourData,
+                                                                        final boolean isNewTour) {
 
       TourManager.getInstance().updateTourInCache(persistedEntity);
 
       updateCachedFields(persistedEntity);
 
-      saveTour_GeoParts(persistedEntity);
+      saveTour_GeoParts(persistedEntity, isNewTour);
       saveTour_KeepTransientValues(persistedEntity, oldTourData);
    }
 
@@ -5412,6 +5443,36 @@ public class TourDatabase {
       try (Statement stmt = conn.createStatement()) {
          stmt.execute(_sqlDialect.pingQuery());
       }
+
+      /**
+       * Fix
+       * <code>
+       * Caused by: java.net.SocketException: Connection reset by peer
+       * 	at org.mariadb.jdbc.client.socket.Writer.writeSocket(Writer.java:866)
+       * 	at org.mariadb.jdbc.client.socket.Writer.flush(Writer.java:709)
+       * 	at org.mariadb.jdbc.message.client.QueryWithParametersPacket.encode(QueryWithParametersPacket.java:83)
+       * 	at org.mariadb.jdbc.client.impl.StandardClient.sendQuery(StandardClient.java:1163)
+       * </code>
+       */
+      if (_sqlDialect.type() == SqlDialectType.MARIADB_MYSQL) {
+
+         try (Statement stmt = conn.createStatement();
+               ResultSet rs = stmt.executeQuery("SELECT @@max_allowed_packet")) {
+
+            if (rs.next()) {
+
+               final long maxPacketBytes = rs.getLong(1);
+
+               if (maxPacketBytes < 64L * 1024 * 1024) {
+
+                  StatusUtil.logInfo(String.format(
+                        "Warning: MariaDB/MySQL max_allowed_packet is %,d MB. Large tours may require >= 128M.",
+                        maxPacketBytes / (1024 * 1024)));
+               }
+            }
+         }
+      }
+
    }
 
    public void removePropertyListener(final IPropertyListener listener) {
