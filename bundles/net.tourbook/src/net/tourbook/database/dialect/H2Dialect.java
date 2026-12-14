@@ -15,6 +15,8 @@
  *******************************************************************************/
 package net.tourbook.database.dialect;
 
+import net.tourbook.database.DbConnectionProfile;
+
 final class H2Dialect implements ISqlDialect {
 
    @Override
@@ -86,4 +88,48 @@ final class H2Dialect implements ISqlDialect {
    public String dropIndexSql(final String table, final String indexName) {
       return "DROP INDEX " + indexName; //$NON-NLS-1$
    }
+   
+   @Override
+   public int defaultPort() {
+      return 0;
+   }
+
+   @Override
+   public boolean supportsSchemas() {
+      return true;
+   }
+
+   @Override
+   public String defaultSchema() {
+      return "PUBLIC"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String defaultJdbcOptions() {
+      return ""; //$NON-NLS-1$
+   }
+
+   @Override
+   public String driverClassName() {
+      return "org.h2.Driver"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String hibernateDialectClass() {
+      return "org.hibernate.dialect.H2Dialect"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String buildJdbcUrl(final DbConnectionProfile profile) {
+
+      final String basePath = profile.databaseName().replace('\\', '/');
+      final String separator = basePath.endsWith("/") ? "" : "/"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+      
+      final String options = profile.jdbcOptions() != null && !profile.jdbcOptions().isBlank()
+            ? ";" + profile.jdbcOptions().trim() //$NON-NLS-1$
+            : ""; //$NON-NLS-1$
+      
+      return "jdbc:h2:file:" + basePath + separator + "tourbook" + options; //$NON-NLS-1$ //$NON-NLS-2$
+   }
+   
 }

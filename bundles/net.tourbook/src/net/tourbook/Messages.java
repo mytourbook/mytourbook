@@ -2236,7 +2236,6 @@ public class Messages extends NLS {
 
    public static String        Pref_TourDb_Dialog_TourDbSystemIsModified_Message;
    public static String        Pref_TourDb_Dialog_TourDbSystemIsModified_Title;
-   public static String        Pref_TourDb_Group_TourDB;
    public static String        Pref_TourDb_Radio_External;
    public static String        Pref_TourDb_Radio_Internal;
 

@@ -185,6 +185,13 @@
          />
    
          <page 
+            name        ="%Pref_Page_Database"
+            id          ="net.tourbook.preferences.PrefPageDatabase"
+            class       ="net.tourbook.preferences.PrefPageDatabase"
+            category    ="net.tourbook.preferences.PrefPageGeneralId"
+         />
+   
+         <page 
             name        ="%Pref_Page_Tour"
             id          ="net.tourbook.preferences.PrefPageTour"
             class       ="net.tourbook.preferences.PrefPageTour"

@@ -15,6 +15,8 @@
  *******************************************************************************/
 package net.tourbook.database.dialect;
 
+import net.tourbook.database.DbConnectionProfile;
+
 final class PostgreSqlDialect implements ISqlDialect {
 
    @Override
@@ -87,4 +89,52 @@ final class PostgreSqlDialect implements ISqlDialect {
       return "DROP INDEX " + indexName; //$NON-NLS-1$
    }
 
+   @Override
+   public int defaultPort() {
+      return 5432;
+   }
+
+   @Override
+   public boolean supportsSchemas() {
+      return true;
+   }
+
+   @Override
+   public String defaultSchema() {
+      return "public"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String defaultJdbcOptions() {
+      return "reWriteBatchedInserts=true"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String driverClassName() {
+      return "org.postgresql.Driver"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String hibernateDialectClass() {
+      return "org.hibernate.dialect.PostgreSQLDialect"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String buildJdbcUrl(final DbConnectionProfile profile) {
+
+      final StringBuilder url = new StringBuilder("jdbc:postgresql://") //$NON-NLS-1$
+            .append(profile.host())
+            .append(':')
+            .append(profile.port())
+            .append('/')
+            .append(profile.databaseName());
+
+      if (profile.jdbcOptions() != null && !profile.jdbcOptions().isBlank()) {
+         final String opts = profile.jdbcOptions().trim();
+         url.append(opts.startsWith("?") ? opts : "?" + opts); //$NON-NLS-1$ //$NON-NLS-2$
+      }
+      
+      return url.toString();
+   }
+   
 }

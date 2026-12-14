@@ -21,11 +21,21 @@ import java.util.Locale;
 
 public enum SqlDialectType {
 
-   H2, //
-   MARIADB_MYSQL, //
-   POSTGRESQL, //
-   MSSQL //
+// SET_FORMATTING_OFF
+
+   H2             ("Embedded H2"),
+   MARIADB_MYSQL  ("MariaDB / MySQL"),
+   POSTGRESQL     ("PostgreSQL"),
+   MSSQL          ("Microsoft SQL Server")
    ;
+
+// SET_FORMATTING_ON
+
+   private final String _displayName;
+
+   SqlDialectType(final String displayName) {
+      _displayName = displayName;
+   }
 
    public static SqlDialectType fromConnection(final Connection conn) throws SQLException {
 
@@ -47,5 +57,9 @@ public enum SqlDialectType {
       }
 
       throw new SQLException("Unsupported database product: " + product); //$NON-NLS-1$
+   }
+
+   public String getDisplayName() {
+      return _displayName;
    }
 }

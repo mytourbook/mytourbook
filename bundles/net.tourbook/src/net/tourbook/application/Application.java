@@ -24,6 +24,9 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,11 +35,15 @@ import net.tourbook.Messages;
 import net.tourbook.common.UI;
 import net.tourbook.common.util.StatusUtil;
 import net.tourbook.common.util.Util;
+import net.tourbook.database.DbConnectionProfile;
 import net.tourbook.database.H2CompactDatabase;
 import net.tourbook.database.H2ConsistencyCheck;
 import net.tourbook.database.MigrateDerbyToH2;
 import net.tourbook.database.TourDatabase;
+import net.tourbook.database.dialect.ISqlDialect;
+import net.tourbook.database.dialect.SqlDialectFactory;
 import net.tourbook.preferences.ITourbookPreferences;
+import net.tourbook.preferences.PrefPageDatabase;
 import net.tourbook.preferences.PrefPageGeneral_System;
 
 import org.eclipse.equinox.app.IApplication;
@@ -45,6 +52,9 @@ import org.eclipse.jface.dialogs.IDialogSettings;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.preference.IPersistentPreferenceStore;
 import org.eclipse.jface.preference.IPreferenceStore;
+import org.eclipse.jface.preference.PreferenceDialog;
+import org.eclipse.jface.preference.PreferenceManager;
+import org.eclipse.jface.preference.PreferenceNode;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
@@ -136,6 +146,38 @@ public class Application implements IApplication {
       }
    }
 
+   private String checkExternalDatabaseConnection() {
+
+      final DbConnectionProfile profile = DbConnectionProfile.loadExternalFromPreferences();
+      final ISqlDialect dialect = SqlDialectFactory.getDialect(profile.dialectType());
+
+      try {
+         Class.forName(dialect.driverClassName());
+         DriverManager.setLoginTimeout(4);
+
+         try (Connection conn = DriverManager.getConnection(
+               profile.buildJdbcUrl(dialect),
+               profile.user(),
+               profile.password());
+               Statement stmt = conn.createStatement()) {
+
+            stmt.execute(dialect.pingQuery());
+         }
+
+         // Server is reachable -> now initialize TourDatabase JPA/EntityManager
+         try (EntityManager em = TourDatabase.getInstance().getEntityManager()) {
+            if (em == null) {
+               return "EntityManager could not be initialized.";
+            }
+         }
+
+         return null; // Success!
+
+      } catch (final Exception e) {
+         return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+      }
+   }
+
    private boolean checkFirstInstance() {
 
       try {
@@ -164,6 +206,60 @@ public class Application implements IApplication {
 
          StatusUtil.logError("Could not contact the primary instance of MyTourbook on port: %d - %s" //$NON-NLS-1$
                .formatted(PORT, e.getMessage()));
+      }
+   }
+
+   /**
+    * Open pref page for database configuration
+    */
+   private void openDatabasePreferencesAtStartup() {
+
+      final Shell shell = new Shell(UI.display);
+      try {
+         final PrefPageDatabase prefPage = new PrefPageDatabase();
+         prefPage.setTitle("Database");
+         prefPage.setStartupMode(true);
+
+         final PreferenceNode node = new PreferenceNode(PrefPageDatabase.ID, prefPage);
+         final PreferenceManager manager = new PreferenceManager();
+         manager.addToRoot(node);
+
+         final PreferenceDialog dialog = new PreferenceDialog(shell, manager);
+         dialog.create();
+         dialog.getShell().setText(Messages.App_Title + " - Database Settings");
+         dialog.open();
+
+      } finally {
+         if (!shell.isDisposed()) {
+            shell.dispose();
+         }
+      }
+   }
+
+   private int openExternalDbRecoveryDialog(final String errorDetails) {
+
+      final Shell shell = new Shell(UI.display);
+      try {
+         final MessageDialog dialog = new MessageDialog(
+               shell,
+               Messages.App_Title,
+               null,
+               "Could not connect to the configured external SQL database:\n\n" + errorDetails,
+               MessageDialog.ERROR,
+               new String[] {
+                     "Retry",
+                     "Database Settings...",
+                     "Use Internal Database (H2)",
+                     "Exit"
+               },
+               0);
+
+         return dialog.open();
+
+      } finally {
+         if (!shell.isDisposed()) {
+            shell.dispose();
+         }
       }
    }
 
@@ -330,46 +426,67 @@ public class Application implements IApplication {
          return IApplication.EXIT_OK;
       }
 
-      if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_RUN_TOOL_COMPACT_H2)) {
+      if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL) == false) {
 
-         // prevent to do it a second time
-         updatePrefStore(ITourbookPreferences.TOUR_DATABASE_IS_RUN_TOOL_COMPACT_H2, false);
+         if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_RUN_TOOL_COMPACT_H2)) {
 
-         if (H2CompactDatabase.compactH2Database()) {
+            // prevent to do it a second time
+            updatePrefStore(ITourbookPreferences.TOUR_DATABASE_IS_RUN_TOOL_COMPACT_H2, false);
 
-            // do a clean startup
+            if (H2CompactDatabase.compactH2Database()) {
 
-            return IApplication.EXIT_RESTART;
+               // do a clean startup
+
+               return IApplication.EXIT_RESTART;
+            }
          }
-      }
 
-      if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_RUN_TOOL_CHECK_H2_CONSISTENCY)) {
+         if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_RUN_TOOL_CHECK_H2_CONSISTENCY)) {
 
-         // prevent to do it a second time
-         updatePrefStore(ITourbookPreferences.TOUR_DATABASE_IS_RUN_TOOL_CHECK_H2_CONSISTENCY, false);
+            // prevent to do it a second time
+            updatePrefStore(ITourbookPreferences.TOUR_DATABASE_IS_RUN_TOOL_CHECK_H2_CONSISTENCY, false);
 
-         H2ConsistencyCheck.checkH2Consistency();
+            H2ConsistencyCheck.checkH2Consistency();
+         }
       }
 
       try {
 
-         if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL)) {
+         final SplashManager splashInstance = SplashManager.getInstance();
 
-            // external db is selected -> check connection
+         while (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL)) {
 
-            try (EntityManager em = TourDatabase.getInstance().getEntityManager()) {
+            // External DB is selected -> verify connection before creating workbench
+            final String connectionError = checkExternalDatabaseConnection();
 
-               if (em == null) {
+            if (connectionError == null) {
+               // Connection succeeded -> proceed to normal workbench startup
+               break;
+            }
 
-                  // an error occurred
+            // Hide splash so it doesn't cover the recovery or preference dialog
+            splashInstance.close();
 
-                  return IApplication.EXIT_OK;
-               }
+            final int choice = openExternalDbRecoveryDialog(connectionError);
 
-            } catch (final Exception e) {
+            switch (choice) {
 
-               e.printStackTrace();
+            case 0: // Retry Connection
+               splashInstance.open();
+               continue;
 
+            case 1: // Open Database Settings...
+               openDatabasePreferencesAtStartup();
+               splashInstance.open();
+               continue;
+
+            case 2: // Switch to Internal Database (H2)
+               updatePrefStore(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL, false);
+               splashInstance.open();
+               break;
+
+            case 3: // Exit MyTourbook
+            default:
                return IApplication.EXIT_OK;
             }
          }

@@ -15,6 +15,8 @@
  *******************************************************************************/
 package net.tourbook.database.dialect;
 
+import net.tourbook.database.DbConnectionProfile;
+
 final class MsSqlDialect implements ISqlDialect {
 
    @Override
@@ -117,4 +119,51 @@ final class MsSqlDialect implements ISqlDialect {
       return "DROP INDEX " + indexName + " ON " + table; //$NON-NLS-1$ //$NON-NLS-2$
    }
 
+   @Override
+   public int defaultPort() {
+      return 1433;
+   }
+
+   @Override
+   public boolean supportsSchemas() {
+      return true;
+   }
+
+   @Override
+   public String defaultSchema() {
+      return "dbo"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String defaultJdbcOptions() {
+      return "encrypt=true;trustServerCertificate=true"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String driverClassName() {
+      return "com.microsoft.sqlserver.jdbc.SQLServerDriver"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String hibernateDialectClass() {
+      return "org.hibernate.dialect.SQLServerDialect"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String buildJdbcUrl(final DbConnectionProfile profile) {
+
+      final StringBuilder url = new StringBuilder("jdbc:sqlserver://") //$NON-NLS-1$
+            .append(profile.host())
+            .append(':')
+            .append(profile.port())
+            .append(";databaseName=") //$NON-NLS-1$
+            .append(profile.databaseName());
+
+      if (profile.jdbcOptions() != null && !profile.jdbcOptions().isBlank()) {
+         final String opts = profile.jdbcOptions().trim();
+         url.append(opts.startsWith(";") ? opts : ";" + opts); //$NON-NLS-1$ //$NON-NLS-2$
+      }
+      
+      return url.toString();
+   }
 }

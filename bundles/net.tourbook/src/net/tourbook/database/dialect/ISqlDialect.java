@@ -23,6 +23,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Locale;
 
+import net.tourbook.database.DbConnectionProfile;
+
 public interface ISqlDialect {
 
    static ISqlDialect forConnection(final Connection conn) throws SQLException {
@@ -46,6 +48,16 @@ public interface ISqlDialect {
    String doubleType();
    String booleanType();
    String booleanDefault(boolean value);
+   
+   // --- Used for DbConnectionProfile
+   
+   int defaultPort();
+   boolean supportsSchemas();
+   String defaultSchema();
+   String defaultJdbcOptions();
+   String driverClassName();
+   String hibernateDialectClass();
+   String buildJdbcUrl(DbConnectionProfile profile);
 
    // --- Identifiers, Queries & Sequences ---
 

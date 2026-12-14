@@ -15,6 +15,8 @@
  *******************************************************************************/
 package net.tourbook.database.dialect;
 
+import net.tourbook.database.DbConnectionProfile;
+
 final class MariaDbMySqlDialect implements ISqlDialect {
 
    @Override
@@ -95,6 +97,54 @@ final class MariaDbMySqlDialect implements ISqlDialect {
    @Override
    public String dropIndexSql(final String table, final String indexName) {
       return "DROP INDEX " + indexName + " ON " + table; //$NON-NLS-1$ //$NON-NLS-2$
+   }
+
+   @Override
+   public int defaultPort() {
+      return 3306;
+   }
+
+   @Override
+   public boolean supportsSchemas() {
+      return false;
+   }
+
+   @Override
+   public String defaultSchema() {
+      return ""; //$NON-NLS-1$
+   }
+
+   @Override
+   public String defaultJdbcOptions() {
+      return "rewriteBatchedStatements=true&maxAllowedPacket=268435456"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String driverClassName() {
+      return "org.mariadb.jdbc.Driver"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String hibernateDialectClass() {
+      return "org.hibernate.dialect.MariaDBDialect"; //$NON-NLS-1$
+   }
+
+   @Override
+   public String buildJdbcUrl(final DbConnectionProfile profile) {
+
+      final StringBuilder url = new StringBuilder("jdbc:mariadb://") //$NON-NLS-1$
+            .append(profile.host())
+            .append(':')
+            .append(profile.port())
+            .append('/')
+            .append(profile.databaseName());
+
+      if (profile.jdbcOptions() != null && !profile.jdbcOptions().isBlank()) {
+         final String opts = profile.jdbcOptions().trim();
+         url.append(opts.startsWith("?") ? opts : "?" + opts); //$NON-NLS-1$ //$NON-NLS-2$
+      }
+      
+      return url.toString();
    }
 
 }
