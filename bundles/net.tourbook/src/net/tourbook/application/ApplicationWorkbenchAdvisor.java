@@ -20,7 +20,6 @@ import java.net.URISyntaxException;
 
 import net.tourbook.common.measurement_system.MeasurementSystem_Manager;
 import net.tourbook.common.swimming.SwimStrokeManager;
-import net.tourbook.database.TourDatabase;
 import net.tourbook.equipment.EquipmentMenuManager;
 import net.tourbook.equipment.tour.filter.TourEquipmentFilterManager;
 import net.tourbook.map.bookmark.MapBookmarkManager;
@@ -129,11 +128,7 @@ public class ApplicationWorkbenchAdvisor extends WorkbenchAdvisor {
          });
       }
 
-      /**
-       * Ensure the derby database is shut down to fix
-       * https://github.com/mytourbook/mytourbook/pull/1091#issuecomment-1559732337
-       */
-      TourDatabase.getInstance().shutdownDatabaseServer();
+      // H2 is shut down in Application.shutdownDatabaseWithUI()
    }
 
    @Override

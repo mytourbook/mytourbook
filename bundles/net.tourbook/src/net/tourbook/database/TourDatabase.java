@@ -75,6 +75,7 @@ import net.tourbook.data.TourType;
 import net.tourbook.data.TourWayPoint;
 import net.tourbook.database.dialect.CreateTableBuilder;
 import net.tourbook.database.dialect.ISqlDialect;
+import net.tourbook.database.dialect.SqlDialectFactory;
 import net.tourbook.database.dialect.SqlDialectType;
 import net.tourbook.preferences.ITourbookPreferences;
 import net.tourbook.search.FTSearchManager;
@@ -384,8 +385,6 @@ public class TourDatabase {
 
    private static final IPreferenceStore        _prefStore                  = TourbookPlugin.getPrefStore();
 
-   private static boolean                       _isExternalDatabase;
-
    /** H2 jdbc jar driver */
    static final String                          H2_DRIVER                   = "org.h2.Driver";                                    //$NON-NLS-1$
    static final String                          H2_JDBC_CONNECTION_PROTOCOL = "jdbc:h2:";                                         //$NON-NLS-1$
@@ -411,14 +410,17 @@ public class TourDatabase {
    public static String                         SQL_DB_FOLDER_PATH;
    private static String                        SQL_DB_TOUR_DB_URL;
    private static String                        SQL_DB_DRIVER_CLASS;
-   private static String                        SQL_DB_USERNAME;
-   private static String                        SQL_DB_PASSWORD;
+
+   private static boolean                       _isExternalDatabase;
 
    private static volatile EntityManagerFactory _emFactory;
 
    private static ThreadPoolExecutor            _dbUpdateExecutor;
    private static ArrayBlockingQueue<Long>      _dbUpdateQueue              = new ArrayBlockingQueue<>(Util.NUMBER_OF_PROCESSORS);
 
+   private static DbConnectionProfile           _dbConnectionProfile;
+
+   /** Active SQL dialect */
    private static ISqlDialect                   _sqlDialect;
 
    static {
@@ -661,21 +663,7 @@ public class TourDatabase {
 
 // SET_FORMATTING_OFF
 
-//       final String externalJarDownloadUrl             = _prefStore.getString(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_JAR_DOWNLOAD_URL);
-         final String externalJdbcDriver                 = _prefStore.getString(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_JDBC_DRIVER);
-         final String externalConnectionUrl              = _prefStore.getString(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_CONNECTION_URL_PROTOCOL);
-         final String externalConnectionUrl_Parameters   = _prefStore.getString(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_CONNECTION_URL_PARAMETERS);
-         final String externalDbUsername                 = _prefStore.getString(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_DATABASE_USERNAME);
-         final String externalDbPassword                 = _prefStore.getString(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_DATABASE_PASSWORD);
-         final String externalDbName                     = _prefStore.getString(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_DATABASE_NAME);
-
          SQL_DB_FOLDER_PATH         = EXTERNAL_DB_FOLDER_PATH;
-
-         SQL_DB_DRIVER_CLASS        = externalJdbcDriver;
-         SQL_DB_TOUR_DB_URL         = externalConnectionUrl + externalDbName + externalConnectionUrl_Parameters;
-
-         SQL_DB_USERNAME            = externalDbUsername;
-         SQL_DB_PASSWORD            = externalDbPassword;
 
       } else {
 
@@ -705,9 +693,6 @@ public class TourDatabase {
 
          SQL_DB_DRIVER_CLASS        = H2_DRIVER;
          SQL_DB_TOUR_DB_URL         = H2_DB_TOUR_DB_URL + logging;
-
-         SQL_DB_USERNAME            = UI.EMPTY_STRING;
-         SQL_DB_PASSWORD            = UI.EMPTY_STRING;
       }
 
 // SET_FORMATTING_ON
@@ -1210,6 +1195,24 @@ public class TourDatabase {
       System.out.println("execUpdate: " + sql); //$NON-NLS-1$
 
       stmt.executeUpdate(sql);
+   }
+
+   public static ISqlDialect getActiveDialect() {
+
+      getActiveProfile();
+
+      return _sqlDialect;
+   }
+
+   public static DbConnectionProfile getActiveProfile() {
+
+      if (_dbConnectionProfile == null) {
+
+         _dbConnectionProfile = DbConnectionProfile.loadActiveFromPreferences();
+         _sqlDialect = SqlDialectFactory.getDialect(_dbConnectionProfile.dialectType());
+      }
+
+      return _dbConnectionProfile;
    }
 
    /**
@@ -1898,6 +1901,11 @@ public class TourDatabase {
       }
 
       return _instance;
+   }
+
+   public static String getInternalDatabasePath() {
+
+      return H2_DB_FOLDER_PATH;
    }
 
    public static TagCollection getRootTags() {
@@ -2654,6 +2662,15 @@ public class TourDatabase {
    private static void logSqlCommand(final String dbUrl) {
 
       System.out.println(net.tourbook.common.UI.timeStamp() + "[Executing SQL command] " + dbUrl); //$NON-NLS-1$
+   }
+
+   /**
+    * Call this during startup recovery if the user edits settings or switches to Internal H2
+    */
+   public static void resetActiveProfile() {
+
+      _dbConnectionProfile = null;
+      _sqlDialect = null;
    }
 
    /**
@@ -5265,13 +5282,24 @@ public class TourDatabase {
     */
    private Connection getConnection_NotPooled() throws SQLException {
 
+      final DbConnectionProfile profile = getActiveProfile();
+      final ISqlDialect dialect = getActiveDialect();
+
       try {
 
-         logSqlCommand(SQL_DB_TOUR_DB_URL);
+         final String jdbcUrl = profile.buildJdbcUrl(dialect);
+         logSqlCommand(jdbcUrl);
 
-         return DriverManager.getConnection(SQL_DB_TOUR_DB_URL, SQL_DB_USERNAME, SQL_DB_PASSWORD);
+         return profile.openJdbcConnection(dialect);
 
-      } finally {}
+      } catch (final SQLException e) {
+
+         throw e;
+
+      } catch (final Exception e) {
+
+         throw new SQLException("Could not open JDBC connection to " + profile.getSummary(), e); //$NON-NLS-1$
+      }
    }
 
    /**
@@ -5392,7 +5420,7 @@ public class TourDatabase {
 
    /**
     * Hibernate configuration (auto-detects dialect, uses DriverShim via DriverManager)
-    *
+    * 
     * @return
     */
    public HibernatePersistenceConfiguration getHibernateConfiguration() {
@@ -5400,13 +5428,18 @@ public class TourDatabase {
       // ensure that sql constants are filled
       TourDatabase.getInstance();
 
+      final DbConnectionProfile profile = getActiveProfile();
+      final ISqlDialect dialect = getActiveDialect();
+
+      final String jdbcUrl = profile.buildJdbcUrl(dialect);
+
 // SET_FORMATTING_OFF
 
-      return new HibernatePersistenceConfiguration("tourbook") //$NON-NLS-1$
+      final HibernatePersistenceConfiguration cfg = new HibernatePersistenceConfiguration("tourbook") //$NON-NLS-1$
 
-            .jdbcUrl(            SQL_DB_TOUR_DB_URL)
-            .jdbcCredentials(    SQL_DB_USERNAME, SQL_DB_PASSWORD)
-//          .jdbcDriver(         SQL_DB_DRIVER_CLASS)
+            .jdbcUrl(            jdbcUrl)
+            .jdbcCredentials(    profile.user(), profile.password())
+//          .jdbcDriver(         dialect.driverClassName())
 
             .schemaToolingAction(Action.NONE)
 
@@ -5433,6 +5466,15 @@ public class TourDatabase {
             .managedClass(TourWayPoint           .class);
 
 // SET_FORMATTING_ON
+
+      if (dialect.supportsSchemas()
+            && profile.schema() != null
+            && !profile.schema().isBlank()) {
+
+         cfg.defaultSchema(profile.schema().trim());
+      }
+
+      return cfg;
    }
 
    // 1. Resolve dialect when opening the JDBC connection (after ExternalDatabase + DriverShim setup)
@@ -5492,20 +5534,6 @@ public class TourDatabase {
    }
 
    /**
-    * Shutdown database server
-    */
-   public void shutdownDatabaseServer() {
-
-      // H2 is shutting down automatically, this is from the log
-      //
-      // database: closing C:/DAT/runtime-net.mytourbook/workspace/h2-database/tourbook from shutdown hook
-      // database: disconnecting session #3
-      // database: disconnected session #3
-      // database: closing C:/DAT/runtime-net.mytourbook/workspace/h2-database/tourbook
-      // database: closed
-   }
-
-   /**
     * Is checking that the tour sql server is up and running and the tour database design and data
     * are updated to the current {@link #TOURBOOK_DB_VERSION}
     *
@@ -5517,41 +5545,39 @@ public class TourDatabase {
          return true;
       }
 
+      final SplashManager splashManager = SplashManager.getInstance();
+
+      final DbConnectionProfile profile = getActiveProfile();
+      final ISqlDialect dialect = getActiveDialect();
+
       try {
 
-         if (_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL)) {
+         profile.registerJdbcDriver(dialect);
 
-            // check if the external db can be connected
+         if (profile.isInternal()) {
 
-            if (ExternalDatabase.testConnection(false) == false) {
-
-               final DialogExternalSqlConfiguration sqlConfigDialog = new DialogExternalSqlConfiguration(ExternalDatabase.getConnectionException());
-
-               sqlConfigDialog.open();
-
-               if (sqlConfigDialog.isConnectionSuccessful() == false) {
-
-                  return false;
-               }
-            }
+            // Internal H2 mode -> verify bundled H2 driver
+            Class.forName(SQL_DB_DRIVER_CLASS);
 
          } else {
 
-            // check if the driver can be loaded
+            // External SQL Server -> verify connection using profile (including optional driverJarPath)
+            DriverManager.setLoginTimeout(5);
 
-            Class.forName(SQL_DB_DRIVER_CLASS);
+            try (Connection conn = profile.openJdbcConnection(dialect);
+                  Statement stmt = conn.createStatement()) {
+
+               stmt.execute(dialect.pingQuery());
+            }
          }
 
-      } catch (final ClassNotFoundException e) {
+      } catch (final Exception e) {
 
          StatusUtil.showStatus(e.getMessage(), e);
-
          return false;
       }
 
       try {
-
-         final SplashManager splashManager = SplashManager.getInstance();
 
          splashManager.setMessage(Messages.App_SplashMessage_StartingDatabase);
 

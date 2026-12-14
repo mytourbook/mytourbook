@@ -1,9 +1,35 @@
+/*******************************************************************************
+ * Copyright (C) 2026 Wolfgang Schramm and Contributors
+ *
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation version 2 of the License.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA
+ *******************************************************************************/
 package net.tourbook.database;
 
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.Driver;
+import java.sql.DriverManager;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.tourbook.application.TourbookPlugin;
+import net.tourbook.common.UI;
 import net.tourbook.common.util.StatusUtil;
 import net.tourbook.database.dialect.ISqlDialect;
 import net.tourbook.database.dialect.SqlDialectFactory;
@@ -22,24 +48,69 @@ public record DbConnectionProfile(SqlDialectType dialectType,
                                   String schema,
                                   String user,
                                   String password,
-                                  String jdbcOptions) {
+                                  String jdbcOptions,
+                                  String driverJarPath) {
 
    private static final String SECURE_NODE_PATH = "/net/tourbook/database"; //$NON-NLS-1$
    private static final String SECURE_KEY_PASSWORD = "externalDbPassword"; //$NON-NLS-1$
 
-   private static final IPreferenceStore _prefStore = TourbookPlugin.getDefault().getPreferenceStore();
+   private static final IPreferenceStore _prefStore = TourbookPlugin.getPrefStore();
+
+   private static final Set<String> REGISTERED_DRIVERS = ConcurrentHashMap.newKeySet();
+
+   /**
+    * Loads and registers the JDBC driver (from an external JAR via DriverShim or from the OSGi
+    * classpath) once per JVM session so DriverManager and Hibernate can resolve the JDBC URL.
+    */
+   public void registerJdbcDriver(final ISqlDialect dialect) throws Exception {
+
+      final String driverClassName = dialect.driverClassName();
+      final String jarKey = (driverJarPath != null ? driverJarPath.trim() : "") //$NON-NLS-1$
+            + "|" + driverClassName; //$NON-NLS-1$
+
+      if (!REGISTERED_DRIVERS.add(jarKey)) {
+         return;
+      }
+
+      try {
+
+         final ClassLoader loader = createDriverClassLoader();
+         final Class<?> driverClass = Class.forName(driverClassName, true, loader);
+         final Driver driver = (Driver) driverClass.getDeclaredConstructor().newInstance();
+
+         if (driverJarPath != null && !driverJarPath.isBlank()) {
+            DriverManager.registerDriver(new DriverShim(driver));
+         } else {
+            DriverManager.registerDriver(driver);
+         }
+
+      } catch (final Exception e) {
+
+         // Remove key so a retry (for example after fixing the JAR path) can try again
+         REGISTERED_DRIVERS.remove(jarKey);
+
+         throw e;
+      }
+   }
 
    public static DbConnectionProfile forInternalH2(final String folderPath) {
 
       return new DbConnectionProfile(
+
             SqlDialectType.H2,
-            "", //$NON-NLS-1$
-            0,
+
+            UI.EMPTY_STRING, //        host
+            0, //                      port
+
             folderPath,
-            "PUBLIC", //$NON-NLS-1$
-            "sa", //$NON-NLS-1$
-            "", //$NON-NLS-1$
-            ""); //$NON-NLS-1$
+            "PUBLIC", //               schema            //$NON-NLS-1$
+
+            UI.EMPTY_STRING, //        user
+            UI.EMPTY_STRING, //        password
+
+            UI.EMPTY_STRING, //        jdbc options
+            UI.EMPTY_STRING //         driver jar path
+      );
    }
 
    /**
@@ -59,9 +130,26 @@ public record DbConnectionProfile(SqlDialectType dialectType,
 
    public static DbConnectionProfile loadInternalFromPreferences() {
 
-      final String path = _prefStore.getString(ITourbookPreferences.TOUR_DATABASE_INTERNAL_PATH);
+      return forInternalH2(TourDatabase.getInternalDatabasePath());
+   }
 
-      return forInternalH2(path.isEmpty() ? TourDatabase.getDefaultInternalDatabasePath() : path);
+   public static DbConnectionProfile loadExternalFromPreferences() {
+
+      final IPreferenceStore prefStore = TourbookPlugin.getDefault().getPreferenceStore();
+
+      SqlDialectType dialectType = SqlDialectType.MARIADB_MYSQL;
+
+      final String savedType = prefStore.getString(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_TYPE);
+
+      if (!savedType.isEmpty()) {
+         try {
+            dialectType = SqlDialectType.valueOf(savedType);
+         } catch (final IllegalArgumentException ignored) {
+            // Fall back to MariaDB/MySQL default
+         }
+      }
+
+      return loadForDialect(dialectType);
    }
 
    public static DbConnectionProfile loadForDialect(final SqlDialectType dialectType) {
@@ -70,12 +158,13 @@ public record DbConnectionProfile(SqlDialectType dialectType,
 
 // SET_FORMATTING_OFF
 
-      final String host       = _prefStore.getString(prefKey(dialectType, "HOST"));    //$NON-NLS-1$
-      final int    port       = _prefStore.getInt   (prefKey(dialectType, "PORT"));    //$NON-NLS-1$
-      final String dbName     = _prefStore.getString(prefKey(dialectType, "NAME"));    //$NON-NLS-1$
-      final String schema     = _prefStore.getString(prefKey(dialectType, "SCHEMA"));  //$NON-NLS-1$
-      final String user       = _prefStore.getString(prefKey(dialectType, "USER"));    //$NON-NLS-1$
-      final String options    = _prefStore.getString(prefKey(dialectType, "OPTIONS")); //$NON-NLS-1$
+      final String host       = _prefStore.getString(prefKey(dialectType, "HOST"));       //$NON-NLS-1$
+      final int    port       = _prefStore.getInt   (prefKey(dialectType, "PORT"));       //$NON-NLS-1$
+      final String dbName     = _prefStore.getString(prefKey(dialectType, "NAME"));       //$NON-NLS-1$
+      final String schema     = _prefStore.getString(prefKey(dialectType, "SCHEMA"));     //$NON-NLS-1$
+      final String user       = _prefStore.getString(prefKey(dialectType, "USER"));       //$NON-NLS-1$
+      final String options    = _prefStore.getString(prefKey(dialectType, "OPTIONS"));    //$NON-NLS-1$
+      final String driverJar  = _prefStore.getString(prefKey(dialectType, "DRIVER_JAR")); //$NON-NLS-1$
 
       return new DbConnectionProfile(
             dialectType,
@@ -85,7 +174,8 @@ public record DbConnectionProfile(SqlDialectType dialectType,
             schema.isEmpty() ? dialect.defaultSchema() : schema,
             user,
             loadPasswordSecurely(dialectType),
-            options.isEmpty() ? dialect.defaultJdbcOptions() : options);
+            options.isEmpty() ? dialect.defaultJdbcOptions() : options,
+            driverJar);
 
 // SET_FORMATTING_ON
    }
@@ -94,12 +184,13 @@ public record DbConnectionProfile(SqlDialectType dialectType,
 
 // SET_FORMATTING_OFF
 
-      _prefStore.setValue(prefKey(dialectType, "HOST"),     host);         //$NON-NLS-1$
-      _prefStore.setValue(prefKey(dialectType, "PORT"),     port);         //$NON-NLS-1$
-      _prefStore.setValue(prefKey(dialectType, "NAME"),     databaseName); //$NON-NLS-1$
-      _prefStore.setValue(prefKey(dialectType, "SCHEMA"),   schema);       //$NON-NLS-1$
-      _prefStore.setValue(prefKey(dialectType, "USER"),     user);         //$NON-NLS-1$
-      _prefStore.setValue(prefKey(dialectType, "OPTIONS"),  jdbcOptions);  //$NON-NLS-1$
+      _prefStore.setValue(prefKey(dialectType, "HOST"),       host);          //$NON-NLS-1$
+      _prefStore.setValue(prefKey(dialectType, "PORT"),       port);          //$NON-NLS-1$
+      _prefStore.setValue(prefKey(dialectType, "NAME"),       databaseName);  //$NON-NLS-1$
+      _prefStore.setValue(prefKey(dialectType, "SCHEMA"),     schema);        //$NON-NLS-1$
+      _prefStore.setValue(prefKey(dialectType, "USER"),       user);          //$NON-NLS-1$
+      _prefStore.setValue(prefKey(dialectType, "OPTIONS"),    jdbcOptions);   //$NON-NLS-1$
+      _prefStore.setValue(prefKey(dialectType, "DRIVER_JAR"), driverJarPath); //$NON-NLS-1$
 
 // SET_FORMATTING_ON
 
@@ -167,23 +258,37 @@ public record DbConnectionProfile(SqlDialectType dialectType,
       return dialect.buildJdbcUrl(this);
    }
 
-   /**
-    * Builds JPA / Hibernate properties to pass into Persistence.createEntityManagerFactory(...).
-    */
-   public Map<String, Object> toHibernateProperties(final ISqlDialect dialect) {
+   public ClassLoader createDriverClassLoader() throws Exception {
 
-      final Map<String, Object> props = new HashMap<>();
-      props.put("jakarta.persistence.jdbc.driver", dialect.driverClassName()); //$NON-NLS-1$
-      props.put("jakarta.persistence.jdbc.url", dialect.buildJdbcUrl(this)); //$NON-NLS-1$
-      props.put("jakarta.persistence.jdbc.user", user); //$NON-NLS-1$
-      props.put("jakarta.persistence.jdbc.password", password); //$NON-NLS-1$
-      props.put("hibernate.dialect", dialect.hibernateDialectClass()); //$NON-NLS-1$
-
-      if (dialect.supportsSchemas() && schema != null && !schema.isBlank()) {
-         props.put("hibernate.default_schema", schema.trim()); //$NON-NLS-1$
+      if (driverJarPath != null && !driverJarPath.isBlank()) {
+         final URL jarUrl = Path.of(driverJarPath.trim()).toUri().toURL();
+         return new URLClassLoader(new URL[] { jarUrl }, DbConnectionProfile.class.getClassLoader());
       }
 
-      return props;
+      return DbConnectionProfile.class.getClassLoader();
+   }
+
+   /**
+    * Opens a JDBC connection using either the user-specified external JAR or the bundled OSGi
+    * driver, bypassing OSGi DriverManager caller-classloader restrictions.
+    */
+   public Connection openJdbcConnection(final ISqlDialect dialect) throws Exception {
+
+      final ClassLoader loader = createDriverClassLoader();
+      final Class<?> driverClass = Class.forName(dialect.driverClassName(), true, loader);
+      final Driver driver = (Driver) driverClass.getDeclaredConstructor().newInstance();
+
+      final Properties props = new Properties();
+
+      if (user != null) {
+         props.setProperty("user", user); //$NON-NLS-1$
+      }
+
+      if (password != null) {
+         props.setProperty("password", password); //$NON-NLS-1$
+      }
+
+      return driver.connect(buildJdbcUrl(dialect), props);
    }
 
    public String getSummary() {

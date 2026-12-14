@@ -152,22 +152,24 @@ public class Application implements IApplication {
       final ISqlDialect dialect = SqlDialectFactory.getDialect(profile.dialectType());
 
       try {
-         Class.forName(dialect.driverClassName());
+
+         profile.registerJdbcDriver(dialect);
+
          DriverManager.setLoginTimeout(4);
 
-         try (Connection conn = DriverManager.getConnection(
-               profile.buildJdbcUrl(dialect),
-               profile.user(),
-               profile.password());
+         try (Connection conn = profile.openJdbcConnection(dialect);
                Statement stmt = conn.createStatement()) {
 
             stmt.execute(dialect.pingQuery());
          }
 
+         // Ensure TourDatabase loads the latest profile (important after editing settings on retry)
+         TourDatabase.resetActiveProfile();
+
          // Server is reachable -> now initialize TourDatabase JPA/EntityManager
          try (EntityManager em = TourDatabase.getInstance().getEntityManager()) {
             if (em == null) {
-               return "EntityManager could not be initialized.";
+               return "EntityManager could not be initialized"; //$NON-NLS-1$
             }
          }
 
@@ -244,7 +246,7 @@ public class Application implements IApplication {
                shell,
                Messages.App_Title,
                null,
-               "Could not connect to the configured external SQL database:\n\n" + errorDetails,
+               "Could not connect to the configured external SQL database:\n\n%s".formatted(errorDetails),
                MessageDialog.ERROR,
                new String[] {
                      "Retry",
@@ -482,6 +484,7 @@ public class Application implements IApplication {
 
             case 2: // Switch to Internal Database (H2)
                updatePrefStore(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL, false);
+               TourDatabase.resetActiveProfile();
                splashInstance.open();
                break;
 
