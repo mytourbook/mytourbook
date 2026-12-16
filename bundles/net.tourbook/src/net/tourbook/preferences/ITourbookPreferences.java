@@ -47,16 +47,8 @@ public interface ITourbookPreferences {
 
    public static final String TOUR_DATABASE_EXTERNAL_TYPE                    = "TOUR_DATABASE_EXTERNAL_TYPE";                    //$NON-NLS-1$
 
-   // Prefix for per-dialect external settings: e.g., "TOUR_DATABASE_EXT__MARIADB_MYSQL__HOST"
-   public static final String TOUR_DATABASE_EXT_PREFIX = "TOUR_DATABASE_EXT__"; //$NON-NLS-1$
-
-//   public static final String TOUR_DATABASE_EXTERNAL_CONNECTION_URL_PROTOCOL   = "TOUR_DATABASE_EXTERNAL_CONNECTION_URL";            //$NON-NLS-1$
-//   public static final String TOUR_DATABASE_EXTERNAL_CONNECTION_URL_PARAMETERS = "TOUR_DATABASE_EXTERNAL_CONNECTION_URL_PARAMETERS"; //$NON-NLS-1$
-//   public static final String TOUR_DATABASE_EXTERNAL_DATABASE_NAME             = "TOUR_DATABASE_EXTERNAL_DATABASE_NAME";             //$NON-NLS-1$
-//   public static final String TOUR_DATABASE_EXTERNAL_DATABASE_USERNAME         = "TOUR_DATABASE_EXTERNAL_DATABASE_USERNAME";         //$NON-NLS-1$
-//   public static final String TOUR_DATABASE_EXTERNAL_DATABASE_PASSWORD         = "TOUR_DATABASE_EXTERNAL_DATABASE_PASSWORD";         //$NON-NLS-1$
-//   public static final String TOUR_DATABASE_EXTERNAL_JAR_DOWNLOAD_URL          = "TOUR_DATABASE_EXTERNAL_JAR_DOWNLOAD_URL";          //$NON-NLS-1$
-//   public static final String TOUR_DATABASE_EXTERNAL_JDBC_DRIVER               = "TOUR_DATABASE_EXTERNAL_JDBC_DRIVER";               //$NON-NLS-1$
+   // Prefix for per-dialect external settings:         e.g., "TOUR_DATABASE_EXTERNAL__MARIADB_MYSQL__HOST"
+   public static final String TOUR_DATABASE_EXTERNAL_PREFIX = "TOUR_DATABASE_EXTERNAL__"; //$NON-NLS-1$
 
    /*
     * Notifications

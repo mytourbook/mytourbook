@@ -386,7 +386,6 @@ public class TourDatabase {
    private static final IPreferenceStore        _prefStore                  = TourbookPlugin.getPrefStore();
 
    /** H2 jdbc jar driver */
-   static final String                          H2_DRIVER                   = "org.h2.Driver";                                    //$NON-NLS-1$
    static final String                          H2_JDBC_CONNECTION_PROTOCOL = "jdbc:h2:";                                         //$NON-NLS-1$
 
    /** SQL tour database name */
@@ -409,7 +408,6 @@ public class TourDatabase {
    /** Sql database local file path, without tour db */
    public static String                         SQL_DB_FOLDER_PATH;
    private static String                        SQL_DB_TOUR_DB_URL;
-   private static String                        SQL_DB_DRIVER_CLASS;
 
    private static boolean                       _isExternalDatabase;
 
@@ -691,7 +689,6 @@ public class TourDatabase {
 
          SQL_DB_FOLDER_PATH         = H2_DB_FOLDER_PATH;
 
-         SQL_DB_DRIVER_CLASS        = H2_DRIVER;
          SQL_DB_TOUR_DB_URL         = H2_DB_TOUR_DB_URL + logging;
       }
 
@@ -1208,7 +1205,7 @@ public class TourDatabase {
 
       if (_dbConnectionProfile == null) {
 
-         _dbConnectionProfile = DbConnectionProfile.loadActiveFromPreferences();
+         _dbConnectionProfile = DbConnectionProfile.loadActive();
          _sqlDialect = SqlDialectFactory.getDialect(_dbConnectionProfile.dialectType());
       }
 
@@ -5420,7 +5417,7 @@ public class TourDatabase {
 
    /**
     * Hibernate configuration (auto-detects dialect, uses DriverShim via DriverManager)
-    * 
+    *
     * @return
     */
    public HibernatePersistenceConfiguration getHibernateConfiguration() {
@@ -5554,12 +5551,7 @@ public class TourDatabase {
 
          profile.registerJdbcDriver(dialect);
 
-         if (profile.isInternal()) {
-
-            // Internal H2 mode -> verify bundled H2 driver
-            Class.forName(SQL_DB_DRIVER_CLASS);
-
-         } else {
+         if (profile.isInternal() == false) {
 
             // External SQL Server -> verify connection using profile (including optional driverJarPath)
             DriverManager.setLoginTimeout(5);

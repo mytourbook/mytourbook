@@ -334,8 +334,8 @@ public class MigrateDerbyToH2 {
 
       try {
 
-         Class.forName(DERBY_DRIVER);
-         Class.forName(TourDatabase.H2_DRIVER);
+//         Class.forName(DERBY_DRIVER);
+//         Class.forName(TourDatabase.H2_DRIVER);
 
       } catch (final Exception e) {
 
