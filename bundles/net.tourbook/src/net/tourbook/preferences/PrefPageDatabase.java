@@ -299,7 +299,11 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
                   .applyTo(_btnTestConnection);
 
             _lblConnectionStatus = new Label(group, SWT.WRAP);
-            gd3.applyTo(_lblConnectionStatus);
+            GridDataFactory.fillDefaults()
+                  .span(3, 1)
+                  .grab(true, false)
+                  .align(SWT.BEGINNING, SWT.CENTER)
+                  .applyTo(_lblConnectionStatus);
          }
       }
 
@@ -755,19 +759,22 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       }
 
       final String driverJar = profile.driverJarPath();
-      if (!driverJar.isEmpty()) {
-         try {
+      if (driverJar.isEmpty()) {
+         return "JDBC Driver JAR must not be empty";
+      }
 
-            if (!Files.isRegularFile(Path.of(driverJar))) {
-               return "JDBC Driver JAR file does not exist";
-            }
+      try {
 
-         } catch (final InvalidPathException ex) {
-
-            return "JDBC Driver JAR path is invalid";
+         if (!Files.isRegularFile(Path.of(driverJar))) {
+            return "JDBC Driver JAR file does not exist";
          }
+
+      } catch (final InvalidPathException ex) {
+
+         return "JDBC Driver JAR path is invalid";
       }
 
       return null;
    }
+
 }
