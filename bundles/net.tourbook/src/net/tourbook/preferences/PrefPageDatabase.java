@@ -52,6 +52,7 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
@@ -696,7 +697,11 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
                "Restart Required",
                "The database configuration has changed and requires restarting MyTourbook. Restart now?")) {
 
-            PlatformUI.getWorkbench().restart();
+            // run async to fix exception
+            Display.getDefault().asyncExec(() -> {
+               PlatformUI.getWorkbench().restart();
+            });
+
          }
       }
 
