@@ -42,7 +42,9 @@ import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.preference.PreferencePage;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.BusyIndicator;
+import org.eclipse.swt.custom.ScrolledComposite;
 import org.eclipse.swt.events.SelectionListener;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
@@ -55,7 +57,9 @@ import org.eclipse.swt.widgets.Text;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPreferencePage;
 import org.eclipse.ui.PlatformUI;
-import org.eclipse.ui.part.PageBook;
+import org.eclipse.ui.forms.events.ExpansionAdapter;
+import org.eclipse.ui.forms.events.ExpansionEvent;
+import org.eclipse.ui.forms.widgets.ExpandableComposite;
 
 public class PrefPageDatabase extends PreferencePage implements IWorkbenchPreferencePage {
 
@@ -81,38 +85,38 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
    private boolean                                        _initialIsExternal;
    private SqlDialectType                                 _initialExternalSqlDialect;
    private Map<SqlDialectType, DbConnectionProfile>       _initialProfilesByDialect;
+
    /*
     * UI controls
     */
-   private PageBook                                       _pageBook;
+   private Composite           _pageContainer;
+   private ScrolledComposite   _scrolledContainer;
+   private ExpandableComposite _expandableExternal;
 
-   private Composite                                      _pageInternal;
-   private Composite                                      _pageExternal;
+   private Button              _btnBrowseDriverJar;
+   private Button              _btnTestConnection;
+   private Button              _btnCopyInternalToExternal;
+   private Button              _btnCopyExternalToInternal;
 
-   private Button                                         _btnBrowseDriverJar;
-   private Button                                         _btnTestConnection;
-   private Button                                         _btnCopyInternalToExternal;
-   private Button                                         _btnCopyExternalToInternal;
+   private Button              _radioInternalDb;
+   private Button              _radioExternalDb;
 
-   private Button                                         _radioInternalDb;
-   private Button                                         _radioExternalDb;
+   private Label               _lblActiveDbStatus;
+   private Label               _lblConnectionStatus;
+   private Label               _lblSchema;
 
-   private Label                                          _lblActiveDbStatus;
-   private Label                                          _lblConnectionStatus;
-   private Label                                          _lblSchema;
+   private Text                _txtDbName;
+   private Text                _txtDriverJar;
+   private Text                _txtHost;
+   private Text                _txtInternalPath;
+   private Text                _txtJdbcOptions;
+   private Text                _txtPassword;
+   private Text                _txtSchema;
+   private Text                _txtUser;
 
-   private Text                                           _txtDbName;
-   private Text                                           _txtDriverJar;
-   private Text                                           _txtHost;
-   private Text                                           _txtInternalPath;
-   private Text                                           _txtJdbcOptions;
-   private Text                                           _txtPassword;
-   private Text                                           _txtSchema;
-   private Text                                           _txtUser;
+   private Spinner             _spinnerPort;
 
-   private Spinner                                        _spinnerPort;
-
-   private Combo                                          _comboServerType;
+   private Combo               _comboServerType;
 
    private DbConnectionProfile buildExternalProfileFromUI(final SqlDialectType sqlDialectType) {
 
@@ -140,27 +144,33 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
          return createUI_UnsavedTourWarning(parent);
       }
 
-      initUI(parent);
+      _scrolledContainer = new ScrolledComposite(parent, SWT.V_SCROLL | SWT.H_SCROLL);
+      _scrolledContainer.setExpandHorizontal(true);
+      _scrolledContainer.setExpandVertical(true);
+      GridDataFactory.fillDefaults().grab(true, true).applyTo(_scrolledContainer);
 
-      final Composite container = new Composite(parent, SWT.NONE);
-      GridDataFactory.fillDefaults().grab(true, true).applyTo(container);
-      GridLayoutFactory.fillDefaults().numColumns(1).applyTo(container);
+      // Ensure mouse-wheel scrolling works even when hovering over child groups/labels
+      _scrolledContainer.addListener(SWT.Activate, event -> _scrolledContainer.setFocus());
+
+      _pageContainer = new Composite(_scrolledContainer, SWT.NONE);
+      GridLayoutFactory.fillDefaults().numColumns(1).applyTo(_pageContainer);
       {
-         createUI_10_ModeSelectorGroup(container);
-         createUI_20_PageBook(container);
-         createUI_60_Migration(container);
-         createUI_90_RestartHint(container);
+         createUI_10_ModeSelectorGroup(_pageContainer);
+         createUI_20_InternalDb(_pageContainer);
+         createUI_30_ExternalSection(_pageContainer);
       }
+
+      _scrolledContainer.setContent(_pageContainer);
 
       fillUI();
 
       restoreState();
-      updateUI_PageBook();
       updateUI_Migration();
 
       enableControls();
+      onResizeLayout();
 
-      return container;
+      return _scrolledContainer;
    }
 
    private void createUI_10_ModeSelectorGroup(final Composite parent) {
@@ -172,27 +182,19 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       {
          _radioInternalDb = new Button(group, SWT.RADIO);
          _radioInternalDb.setText(Messages.Pref_TourDb_Radio_Internal);
-         _radioInternalDb.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateUI_PageBook()));
+//       _radioInternalDb.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateUI_PageBook()));
 
          _radioExternalDb = new Button(group, SWT.RADIO);
          _radioExternalDb.setText(Messages.Pref_TourDb_Radio_External);
-         _radioExternalDb.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateUI_PageBook()));
+         _radioExternalDb.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateUI_ExternalSection(true)));
       }
    }
 
-   private void createUI_20_PageBook(final Composite parent) {
-
-      _pageBook = new PageBook(parent, SWT.NONE);
-      GridDataFactory.fillDefaults().grab(true, false).indent(0, 8).applyTo(_pageBook);
-
-      _pageInternal = createUI_30_InternalDb(_pageBook);
-      _pageExternal = createUI_40_ExternalServer(_pageBook);
-   }
-
-   private Composite createUI_30_InternalDb(final Composite parent) {
+   private void createUI_20_InternalDb(final Composite parent) {
 
       final Group group = new Group(parent, SWT.NONE);
       group.setText("Internal Embedded Database (H2)");
+      GridDataFactory.fillDefaults().grab(true, false).applyTo(group);
       GridLayoutFactory.swtDefaults().numColumns(2).applyTo(group);
       {
          UI.createLabel(group, "Database Folder");
@@ -207,17 +209,57 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
          lblInfo.setText("Stores all tours locally in an embedded H2 database");
          GridDataFactory.fillDefaults().span(2, 1).grab(true, false).indent(0, 6).applyTo(lblInfo);
       }
-
-      return group;
    }
 
-   private Composite createUI_40_ExternalServer(final Composite parent) {
+   private void createUI_30_ExternalSection(final Composite parent) {
+
+      _expandableExternal = new ExpandableComposite(parent,
+            SWT.NONE,
+
+//            ExpandableComposite.COMPACT
+            ExpandableComposite.FOCUS_TITLE
+                  | ExpandableComposite.TWISTIE
+//            | ExpandableComposite.CLIENT_INDENT
+
+      );
+
+      _expandableExternal.setText("External SQL Server Configuration");
+
+      _expandableExternal.addExpansionListener(new ExpansionAdapter() {
+         @Override
+         public void expansionStateChanged(final ExpansionEvent e) {
+            onResizeLayout();
+         }
+      });
+
+//      _expandableExternal.setBackground(UI.SYS_COLOR_GREEN);
+      GridDataFactory.fillDefaults()
+            .grab(true, false)
+//            .indent(0, 8)
+//            .align(SWT.FILL, SWT.BEGINNING)
+            .applyTo(_expandableExternal);
+
+      final Composite container = new Composite(_expandableExternal, SWT.NONE);
+      GridDataFactory.fillDefaults().grab(true, false).applyTo(container);
+      GridLayoutFactory.fillDefaults().numColumns(1).applyTo(container);
+//      container.setBackground(UI.SYS_COLOR_YELLOW);
+      {
+         createUI_40_ExternalServer(container);
+         createUI_60_Migration(container);
+         createUI_90_RestartHint(container);
+      }
+
+      _expandableExternal.setClient(container);
+   }
+
+   private void createUI_40_ExternalServer(final Composite parent) {
 
       final GridDataFactory gd = GridDataFactory.fillDefaults().grab(true, false);
       final GridDataFactory gd3 = GridDataFactory.fillDefaults().span(3, 1).grab(true, false);
 
       final Group group = new Group(parent, SWT.NONE);
       group.setText("External SQL Server Connection");
+      gd.applyTo(group);
       GridLayoutFactory.swtDefaults().numColumns(4).applyTo(group);
 //      group.setBackground(UI.SYS_COLOR_GREEN);
       {
@@ -306,8 +348,6 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
                   .applyTo(_lblConnectionStatus);
          }
       }
-
-      return group;
    }
 
    private void createUI_60_Migration(final Composite parent) {
@@ -340,10 +380,8 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       lblHint.setText("Note: Switching databases or changing server settings requires restarting MyTourbook");
       lblHint.setVisible(!_isStartupMode);
       GridDataFactory.fillDefaults()
-//            .grab(true, false)
+            .grab(true, false)
             .align(SWT.BEGINNING, SWT.FILL)
-//            .hint(_defaultWidth, SWT.DEFAULT)
-//            .indent(0, 8)
             .applyTo(lblHint);
    }
 
@@ -400,12 +438,6 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
    public void init(final IWorkbench workbench) {
 
       setDescription("Use the internal embedded database or configure an external SQL server");
-   }
-
-   private void initUI(final Composite parent) {
-
-//      _pc = new PixelConverter(parent);
-
    }
 
    private void onBrowseDriverJar() {
@@ -491,6 +523,22 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       if (isConfirmed) {
 //         TourDatabase.copyDatabase(sourceH2, targetExternal, getShell());
       }
+   }
+
+   private void onResizeLayout() {
+
+      if (_scrolledContainer == null || _scrolledContainer.isDisposed()) {
+         return;
+      }
+
+      _pageContainer.layout(true, true);
+
+      final int widthHint = _scrolledContainer.getClientArea().width;
+      final Point contentSize = _pageContainer.computeSize(
+            widthHint > 0 ? widthHint : SWT.DEFAULT,
+            SWT.DEFAULT);
+
+      _scrolledContainer.setMinSize(contentSize);
    }
 
    private void onSelectExternalServerType() {
@@ -589,7 +637,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       updateUI_FromModel(_allProfilesByDialect.get(_currentExternalSqlDialect));
       setConnectionStatus(UI.EMPTY_STRING);
 
-      updateUI_PageBook();
+      updateUI_ExternalSection(false);
       updateUI_Migration();
 
       super.performDefaults();
@@ -650,6 +698,8 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       _initialIsExternal = isExternal;
       _initialExternalSqlDialect = _currentExternalSqlDialect;
       _initialProfilesByDialect = new EnumMap<>(_allProfilesByDialect);
+
+      updateUI_ExternalSection(isExternal);
    }
 
    private boolean saveState() {
@@ -674,12 +724,22 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
       _lblConnectionStatus.setText(status);
 
-      _pageBook.getParent().layout(true, true);
+      onResizeLayout();
    }
 
    public void setStartupMode(final boolean isStartupMode) {
 
       _isStartupMode = isStartupMode;
+   }
+
+   private void updateUI_ExternalSection(final boolean isExpanded) {
+
+      if (_expandableExternal.isExpanded() != isExpanded) {
+
+         _expandableExternal.setExpanded(isExpanded);
+
+         onResizeLayout();
+      }
    }
 
    private void updateUI_FromModel(final DbConnectionProfile profile) {
@@ -721,23 +781,6 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
       _btnCopyInternalToExternal.setEnabled(true);
       _btnCopyExternalToInternal.setEnabled(true);
-   }
-
-   private void updateUI_PageBook() {
-
-      final boolean isExternal = _radioExternalDb.getSelection();
-
-      _pageBook.showPage(isExternal ? _pageExternal : _pageInternal);
-
-      if (isExternal) {
-
-         /*
-          * The layout is too small when an external server is selected, this ensures that all UI
-          * controls are visible
-          */
-
-         _pageBook.getParent().layout(true, true);
-      }
    }
 
    private String validateExternalProfile(final DbConnectionProfile profile, final ISqlDialect dialect) {
