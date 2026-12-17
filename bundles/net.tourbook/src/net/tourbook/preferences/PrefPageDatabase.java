@@ -28,6 +28,7 @@ import java.util.Map;
 import net.tourbook.Messages;
 import net.tourbook.application.TourbookPlugin;
 import net.tourbook.common.UI;
+import net.tourbook.common.util.Util;
 import net.tourbook.database.DbConnectionProfile;
 import net.tourbook.database.TourDatabase;
 import net.tourbook.database.dialect.ISqlDialect;
@@ -35,6 +36,7 @@ import net.tourbook.database.dialect.SqlDialectFactory;
 import net.tourbook.database.dialect.SqlDialectType;
 import net.tourbook.tour.TourManager;
 
+import org.eclipse.jface.dialogs.IDialogSettings;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
@@ -43,6 +45,7 @@ import org.eclipse.jface.preference.PreferencePage;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.BusyIndicator;
 import org.eclipse.swt.custom.ScrolledComposite;
+import org.eclipse.swt.events.ControlListener;
 import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Button;
@@ -63,20 +66,23 @@ import org.eclipse.ui.forms.widgets.ExpandableComposite;
 
 public class PrefPageDatabase extends PreferencePage implements IWorkbenchPreferencePage {
 
-   public static final String                             ID                           = "net.tourbook.preferences.PrefPageDatabase"; //$NON-NLS-1$
+   public static final String                             ID                                 = "net.tourbook.preferences.PrefPageDatabase"; //$NON-NLS-1$
 
-   private static final long                              MIN_RECOMMENDED_PACKET_BYTES = 64L * 1024L * 1024L;
+   private static final String                            STATE_IS_EXTERNAL_SECTION_EXPANDED = "STATE_IS_EXTERNAL_SECTION_EXPANDED";
 
-   private static final SqlDialectType[]                  ALL_EXTERNAL_SQL_DIALECTS    = {
+   private static final IPreferenceStore                  _prefStore                         = TourbookPlugin.getPrefStore();
+   private static final IDialogSettings                   _state                             = TourbookPlugin.getState(ID);
+
+   private static final long                              MIN_RECOMMENDED_PACKET_BYTES       = 64L * 1024L * 1024L;
+
+   private static final SqlDialectType[]                  ALL_EXTERNAL_SQL_DIALECTS          = {
 
          SqlDialectType.MARIADB_MYSQL,
          SqlDialectType.POSTGRESQL,
          SqlDialectType.MSSQL
    };
 
-   private static final IPreferenceStore                  _prefStore                   = TourbookPlugin.getPrefStore();
-
-   private final Map<SqlDialectType, DbConnectionProfile> _allProfilesByDialect        = new EnumMap<>(SqlDialectType.class);
+   private final Map<SqlDialectType, DbConnectionProfile> _allProfilesByDialect              = new EnumMap<>(SqlDialectType.class);
 
    private boolean                                        _isStartupMode;
 
@@ -85,6 +91,8 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
    private boolean                                        _initialIsExternal;
    private SqlDialectType                                 _initialExternalSqlDialect;
    private Map<SqlDialectType, DbConnectionProfile>       _initialProfilesByDialect;
+
+//   private PixelConverter                                 _pc;
 
    /*
     * UI controls
@@ -144,13 +152,16 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
          return createUI_UnsavedTourWarning(parent);
       }
 
-      _scrolledContainer = new ScrolledComposite(parent, SWT.V_SCROLL | SWT.H_SCROLL);
+      initUI(parent);
+
+      _scrolledContainer = new ScrolledComposite(parent, SWT.V_SCROLL);
       _scrolledContainer.setExpandHorizontal(true);
       _scrolledContainer.setExpandVertical(true);
       GridDataFactory.fillDefaults().grab(true, true).applyTo(_scrolledContainer);
 
       // Ensure mouse-wheel scrolling works even when hovering over child groups/labels
       _scrolledContainer.addListener(SWT.Activate, event -> _scrolledContainer.setFocus());
+      _scrolledContainer.addControlListener(ControlListener.controlResizedAdapter(e -> onResizeLayout()));
 
       _pageContainer = new Composite(_scrolledContainer, SWT.NONE);
       GridLayoutFactory.fillDefaults().numColumns(1).applyTo(_pageContainer);
@@ -200,14 +211,20 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
          UI.createLabel(group, "Database Folder");
 
          _txtInternalPath = new Text(group, SWT.BORDER);
-         GridDataFactory.fillDefaults().grab(true, false).applyTo(_txtInternalPath);
+         GridDataFactory.fillDefaults()
+               .grab(true, false)
+               .applyTo(_txtInternalPath);
 
          // this location is always in the workbench sub folder
          _txtInternalPath.setEnabled(false);
 
          final Label lblInfo = new Label(group, SWT.WRAP);
          lblInfo.setText("Stores all tours locally in an embedded H2 database");
-         GridDataFactory.fillDefaults().span(2, 1).grab(true, false).indent(0, 6).applyTo(lblInfo);
+         GridDataFactory.fillDefaults()
+               .span(2, 1)
+               .grab(true, false)
+               .indent(0, 6)
+               .applyTo(lblInfo);
       }
    }
 
@@ -233,10 +250,9 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       });
 
 //      _expandableExternal.setBackground(UI.SYS_COLOR_GREEN);
+
       GridDataFactory.fillDefaults()
             .grab(true, false)
-//            .indent(0, 8)
-//            .align(SWT.FILL, SWT.BEGINNING)
             .applyTo(_expandableExternal);
 
       final Composite container = new Composite(_expandableExternal, SWT.NONE);
@@ -354,7 +370,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
       final Group group = new Group(parent, SWT.NONE);
       group.setText("Database Migration");
-      GridDataFactory.fillDefaults().grab(true, false).indent(0, 8).applyTo(group);
+      GridDataFactory.fillDefaults().grab(true, false).applyTo(group);
       GridLayoutFactory.swtDefaults().numColumns(1).applyTo(group);
       {
          _lblActiveDbStatus = new Label(group, SWT.WRAP);
@@ -380,7 +396,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       lblHint.setText("Note: Switching databases or changing server settings requires restarting MyTourbook");
       lblHint.setVisible(!_isStartupMode);
       GridDataFactory.fillDefaults()
-            .grab(true, false)
+//          .grab(true, false)
             .align(SWT.BEGINNING, SWT.FILL)
             .applyTo(lblHint);
    }
@@ -401,6 +417,18 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       noDefaultAndApplyButton();
 
       return container;
+   }
+
+   @Override
+   public void dispose() {
+
+      // keep expandable state
+      if (_expandableExternal != null && !_expandableExternal.isDisposed()) {
+
+         _state.put(STATE_IS_EXTERNAL_SECTION_EXPANDED, _expandableExternal.isExpanded());
+      }
+
+      super.dispose();
    }
 
    private void enableControls() {
@@ -438,6 +466,12 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
    public void init(final IWorkbench workbench) {
 
       setDescription("Use the internal embedded database or configure an external SQL server");
+   }
+
+   private void initUI(final Composite parent) {
+
+//      _pc = new PixelConverter(parent);
+//
    }
 
    private void onBrowseDriverJar() {
@@ -533,12 +567,12 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
       _pageContainer.layout(true, true);
 
-      final int widthHint = _scrolledContainer.getClientArea().width;
+      final int clientWidth = _scrolledContainer.getClientArea().width;
       final Point contentSize = _pageContainer.computeSize(
-            widthHint > 0 ? widthHint : SWT.DEFAULT,
+            clientWidth > 0 ? clientWidth : SWT.DEFAULT,
             SWT.DEFAULT);
 
-      _scrolledContainer.setMinSize(contentSize);
+      _scrolledContainer.setMinSize(0, contentSize.y);
    }
 
    private void onSelectExternalServerType() {
@@ -671,9 +705,15 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
    private void restoreState() {
 
-      final boolean isExternal = _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL);
-      _radioInternalDb.setSelection(!isExternal);
-      _radioExternalDb.setSelection(isExternal);
+      final boolean isExternalDB = _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL);
+      final boolean isSavedExpanded = Util.getStateBoolean(_state, STATE_IS_EXTERNAL_SECTION_EXPANDED, false);
+
+      _radioInternalDb.setSelection(!isExternalDB);
+      _radioExternalDb.setSelection(isExternalDB);
+
+      // Keep expanded if External mode is active, otherwise honor the user's last expand state
+      final boolean isExpanded = isExternalDB || isSavedExpanded;
+      _expandableExternal.setExpanded(isExpanded);
 
       _txtInternalPath.setText(TourDatabase.getInternalDatabasePath());
 
@@ -695,11 +735,9 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       updateUI_FromModel(_allProfilesByDialect.get(_currentExternalSqlDialect));
 
       // keep initial values
-      _initialIsExternal = isExternal;
+      _initialIsExternal = isExternalDB;
       _initialExternalSqlDialect = _currentExternalSqlDialect;
       _initialProfilesByDialect = new EnumMap<>(_allProfilesByDialect);
-
-      updateUI_ExternalSection(isExternal);
    }
 
    private boolean saveState() {
