@@ -2128,7 +2128,8 @@ public class UI {
    }
 
    /**
-    * Disposes an image resource
+    * Disposes an image resource, <code>null</code> should be applied to the disposed image that it
+    * doesn't retain a reference to the disposed Image object
     *
     * @param image
     *

@@ -31,7 +31,6 @@ import org.eclipse.jface.action.GroupMarker;
 import org.eclipse.jface.action.IContributionItem;
 import org.eclipse.jface.action.ICoolBarManager;
 import org.eclipse.jface.action.IMenuManager;
-import org.eclipse.jface.action.IStatusLineManager;
 import org.eclipse.jface.action.IToolBarManager;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.action.Separator;
@@ -53,9 +52,10 @@ import org.eclipse.ui.application.IActionBarConfigurer;
  */
 class ApplicationActionBarAdvisor extends ActionBarAdvisor {
 
+   static final String                        EXTERNAL_DB_STATUS_ITEM         = "externalDbStatusItem";
+
    private static final String                MENU_CONTRIB_TOOLBAR_APP_FILTER = "mc_tb_AppFilter";             //$NON-NLS-1$
 
-   private static final IPreferenceStore      _prefStore                      = TourbookPlugin.getPrefStore();
    private static final IPreferenceStore      _prefStore_Common               = CommonActivator.getPrefStore();
 
    private IWorkbenchWindow                   _window;
@@ -355,7 +355,7 @@ class ApplicationActionBarAdvisor extends ActionBarAdvisor {
          final IToolBarManager tbMgr = new ToolBarManager(SWT.FLAT | SWT.RIGHT);
          tbMgr.add(_contribItem_ExternalDbStatus);
 
-         final ToolBarContributionItem tbContribItem = new ToolBarContributionItem(tbMgr, "externalDbStatus"); //$NON-NLS-1$
+         final ToolBarContributionItem tbContribItem = new ToolBarContributionItem(tbMgr, EXTERNAL_DB_STATUS_ITEM);
          coolBarMgr.add(tbContribItem);
       }
 
