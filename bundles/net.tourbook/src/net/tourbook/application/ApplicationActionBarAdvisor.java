@@ -31,6 +31,7 @@ import org.eclipse.jface.action.GroupMarker;
 import org.eclipse.jface.action.IContributionItem;
 import org.eclipse.jface.action.ICoolBarManager;
 import org.eclipse.jface.action.IMenuManager;
+import org.eclipse.jface.action.IStatusLineManager;
 import org.eclipse.jface.action.IToolBarManager;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.action.Separator;
@@ -54,6 +55,7 @@ class ApplicationActionBarAdvisor extends ActionBarAdvisor {
 
    private static final String                MENU_CONTRIB_TOOLBAR_APP_FILTER = "mc_tb_AppFilter";             //$NON-NLS-1$
 
+   private static final IPreferenceStore      _prefStore                      = TourbookPlugin.getPrefStore();
    private static final IPreferenceStore      _prefStore_Common               = CommonActivator.getPrefStore();
 
    private IWorkbenchWindow                   _window;
@@ -363,6 +365,14 @@ class ApplicationActionBarAdvisor extends ActionBarAdvisor {
       menuBar.add(createMenu_40_Tool());
       menuBar.add(new GroupMarker(IWorkbenchActionConstants.MB_ADDITIONS));
       menuBar.add(createMenu_50_Help());
+   }
+
+   @Override
+   protected void fillStatusLine(final IStatusLineManager statusLine) {
+
+      // ... existing status line items ...
+
+      statusLine.add(new ExternalDbStatusContribution());
    }
 
    public ContributionItem_Person getPersonSelector() {

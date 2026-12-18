@@ -107,6 +107,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
    private Button              _btnCopyInternalToExternal;
    private Button              _btnCopyExternalToInternal;
 
+   private Button              _chkShowWorkbenchStatus;
    private Button              _radioInternalDb;
    private Button              _radioExternalDb;
 
@@ -280,6 +281,11 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       GridLayoutFactory.swtDefaults().numColumns(4).applyTo(group);
 //      group.setBackground(UI.SYS_COLOR_GREEN);
       {
+         {
+            _chkShowWorkbenchStatus = new Button(group, SWT.CHECK);
+            _chkShowWorkbenchStatus.setText("Show external SQL server status in the workbench status bar");
+            GridDataFactory.fillDefaults().span(4, 1).indent(0, 6).applyTo(_chkShowWorkbenchStatus);
+         }
          {
             // Server Type
             UI.createLabel(group, "Server Type");
@@ -649,6 +655,8 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       _radioExternalDb.setSelection(false);
       _txtInternalPath.setText(TourDatabase.getInternalDatabasePath());
 
+      _chkShowWorkbenchStatus.setSelection(_prefStore.getDefaultBoolean(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS));
+
       for (final SqlDialectType type : ALL_EXTERNAL_SQL_DIALECTS) {
 
          final ISqlDialect dialect = SqlDialectFactory.getDialect(type);
@@ -720,6 +728,8 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       final boolean isExpanded = isExternalDB || isSavedExpanded;
       _expandableExternal.setExpanded(isExpanded);
 
+      _chkShowWorkbenchStatus.setSelection(_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS));
+
       _txtInternalPath.setText(TourDatabase.getInternalDatabasePath());
 
       for (final SqlDialectType type : ALL_EXTERNAL_SQL_DIALECTS) {
@@ -755,6 +765,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
       _prefStore.setValue(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL, isExternal);
       _prefStore.setValue(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_TYPE, selectedExtType.name());
+      _prefStore.setValue(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS, _chkShowWorkbenchStatus.getSelection());
 
       for (final DbConnectionProfile profile : _allProfilesByDialect.values()) {
          profile.saveToPreferences();

@@ -47,8 +47,9 @@ public interface ITourbookPreferences {
 
    public static final String TOUR_DATABASE_EXTERNAL_TYPE                    = "TOUR_DATABASE_EXTERNAL_TYPE";                    //$NON-NLS-1$
 
-   // Prefix for per-dialect external settings:         e.g., "TOUR_DATABASE_EXTERNAL__MARIADB_MYSQL__HOST"
-   public static final String TOUR_DATABASE_EXTERNAL_PREFIX = "TOUR_DATABASE_EXTERNAL__"; //$NON-NLS-1$
+   // Prefix for per-dialect external settings:                    e.g., "TOUR_DATABASE_EXTERNAL__MARIADB_MYSQL__HOST"
+   public static final String TOUR_DATABASE_EXTERNAL_PREFIX            = "TOUR_DATABASE_EXTERNAL__";                 //$NON-NLS-1$
+   public static final String TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS = "TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS"; //$NON-NLS-1$
 
    /*
     * Notifications
