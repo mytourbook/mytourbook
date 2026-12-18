@@ -1,3 +1,18 @@
+/*******************************************************************************
+ * Copyright (C) 2026 Wolfgang Schramm and Contributors
+ *
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation version 2 of the License.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA
+ *******************************************************************************/
 package net.tourbook.application;
 
 import java.net.InetSocketAddress;
@@ -29,8 +44,6 @@ import org.eclipse.swt.graphics.PaletteData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.CoolBar;
-import org.eclipse.swt.widgets.CoolItem;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.ToolBar;
@@ -61,7 +74,7 @@ public class ExternalDbStatusContribution extends ContributionItem {
     * UI controls
     */
    private Composite _container;
-   private Label     _lblStatus;
+   private Label     _lblSqlStatus;
    private Image     _spacerImage;
 
    public ExternalDbStatusContribution() {
@@ -71,6 +84,10 @@ public class ExternalDbStatusContribution extends ContributionItem {
       createMonitorJob();
       addPrefListener();
       setVisible(isStatusVisible());
+
+      if (isVisible()) {
+         _monitorJob.schedule();
+      }
    }
 
    private void addPrefListener() {
@@ -96,15 +113,15 @@ public class ExternalDbStatusContribution extends ContributionItem {
 
       if (isRunning) {
 
-         _lblStatus.setText("SQL DB: Online");
-         _lblStatus.setForeground(Display.getCurrent().getSystemColor(UI.IS_DARK_THEME ? SWT.COLOR_GREEN : SWT.COLOR_DARK_GREEN));
-         _lblStatus.setToolTipText("External SQL Server is running\n(%s)\nClick to open Database Preferences".formatted(summary));
+         _lblSqlStatus.setText("SQL DB: Online");
+         _lblSqlStatus.setForeground(Display.getCurrent().getSystemColor(UI.IS_DARK_THEME ? SWT.COLOR_GREEN : SWT.COLOR_DARK_GREEN));
+         _lblSqlStatus.setToolTipText("External SQL Server is running\n(%s)\nClick to open Database Preferences".formatted(summary));
 
       } else {
 
-         _lblStatus.setText("SQL DB: Offline");
-         _lblStatus.setForeground(Display.getCurrent().getSystemColor(SWT.COLOR_RED));
-         _lblStatus.setToolTipText("External SQL Server is NOT reachable\n(%s)\nClick to open Database Preferences".formatted(summary));
+         _lblSqlStatus.setText("SQL DB: Offline");
+         _lblSqlStatus.setForeground(Display.getCurrent().getSystemColor(SWT.COLOR_RED));
+         _lblSqlStatus.setToolTipText("External SQL Server is NOT reachable\n(%s)\nClick to open Database Preferences".formatted(summary));
       }
    }
 
@@ -122,7 +139,7 @@ public class ExternalDbStatusContribution extends ContributionItem {
             final boolean isRunning = isServerReachable(profile.host(), profile.port());
 
             Display.getDefault().asyncExec(() -> {
-               if (_lblStatus != null && !_lblStatus.isDisposed()) {
+               if (_lblSqlStatus != null && !_lblSqlStatus.isDisposed()) {
                   updateUI_Status(isRunning, profile);
                }
             });
@@ -138,24 +155,28 @@ public class ExternalDbStatusContribution extends ContributionItem {
       _monitorJob.setSystem(true);
    }
 
-   private void createStatusWidgets(final Composite parent) {
+   private void createUI_SqlStatus(final Composite parent) {
 
       _container = new Composite(parent, SWT.NONE);
       GridLayoutFactory.fillDefaults().margins(6, 0).spacing(0, 0).applyTo(_container);
       {
-         _lblStatus = new Label(_container, SWT.NONE);
-         _lblStatus.setCursor(Display.getDefault().getSystemCursor(SWT.CURSOR_HAND));
-         _lblStatus.addMouseListener(MouseListener.mouseUpAdapter(e -> openDatabasePreferences()));
+         _lblSqlStatus = new Label(_container, SWT.NONE);
+
+         // this is a quick fix that the color is not overwritten with the dark theme
+         _lblSqlStatus.setData("org.eclipse.e4.ui.css.disabled", Boolean.TRUE); //$NON-NLS-1$
+
+         _lblSqlStatus.setCursor(Display.getDefault().getSystemCursor(SWT.CURSOR_HAND));
+         _lblSqlStatus.addMouseListener(MouseListener.mouseUpAdapter(e -> openDatabasePreferences()));
 
          GridDataFactory.fillDefaults()
                .align(SWT.FILL, SWT.CENTER)
                .grab(true, true)
-               .applyTo(_lblStatus);
+               .applyTo(_lblSqlStatus);
 
          if (_lastIsRunning != null && _lastProfile != null) {
             applyStatusTextAndColor(_lastIsRunning, _lastProfile);
          } else {
-            _lblStatus.setText("SQL DB: Offline");
+            _lblSqlStatus.setText("SQL DB: Offline");
          }
       }
    }
@@ -175,6 +196,18 @@ public class ExternalDbStatusContribution extends ContributionItem {
       super.dispose();
    }
 
+   private void disposeItems() {
+
+      if (_toolItem != null && !_toolItem.isDisposed()) {
+         _toolItem.dispose();
+         _toolItem = null;
+      }
+      if (_spacerToolItem != null && !_spacerToolItem.isDisposed()) {
+         _spacerToolItem.dispose();
+         _spacerToolItem = null;
+      }
+   }
+
    private void disposeSpacerImage() {
 
       _spacerImage = UI.disposeResource(_spacerImage);
@@ -188,8 +221,9 @@ public class ExternalDbStatusContribution extends ContributionItem {
       }
 
       disposeSpacerImage();
+      disposeItems();
 
-      createStatusWidgets(toolbar);
+      createUI_SqlStatus(toolbar);
 
       final Point controlSize = _container.computeSize(SWT.DEFAULT, SWT.DEFAULT, true);
 
@@ -211,9 +245,11 @@ public class ExternalDbStatusContribution extends ContributionItem {
             : new ToolItem(toolbar, SWT.PUSH);
       _spacerToolItem.setImage(_spacerImage);
       _spacerToolItem.setEnabled(false);
+   }
 
-      _monitorJob.cancel();
-      _monitorJob.schedule();
+   @Override
+   public boolean isDynamic() {
+      return true;
    }
 
    private boolean isServerReachable(final String host, final int port) {
@@ -271,44 +307,22 @@ public class ExternalDbStatusContribution extends ContributionItem {
 
    private void updateUI_Status(final boolean isRunning, final DbConnectionProfile profile) {
 
+      final boolean isStateChanged = _lastIsRunning == null
+            || _lastIsRunning != isRunning
+            || !profile.equals(_lastProfile);
+
       _lastIsRunning = isRunning;
       _lastProfile = profile;
 
+      if (!isStateChanged) {
+         return;
+      }
+
       applyStatusTextAndColor(isRunning, profile);
 
-      _container.layout(true, true);
-
-      if (_toolItem != null && !_toolItem.isDisposed()) {
-
-         /*
-          * Complicated resizing, that the state text is not truncated
-          */
-
-         _toolItem.setWidth(_container.computeSize(SWT.DEFAULT, SWT.DEFAULT).x);
-
-         final ToolBar toolBar = _toolItem.getParent();
-         toolBar.pack(true);
-
-         if (toolBar.getParent() instanceof final CoolBar coolBar) {
-
-            for (final CoolItem coolItem : coolBar.getItems()) {
-
-               if (coolItem.getControl() == toolBar) {
-
-                  final Point preferred = coolItem.computeSize(toolBar.getSize().x, toolBar.getSize().y);
-
-                  coolItem.setPreferredSize(preferred);
-                  coolItem.setMinimumSize(preferred);
-                  break;
-               }
-            }
-
-            coolBar.layout(true, true);
-
-         } else if (toolBar.getParent() != null) {
-
-            toolBar.getParent().layout(true, true);
-         }
+      final IContributionManager parent = getParent();
+      if (parent != null) {
+         parent.update(true);
       }
    }
 
