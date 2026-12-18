@@ -3,6 +3,7 @@ package net.tourbook.application;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 
+import net.tourbook.common.UI;
 import net.tourbook.database.DbConnectionProfile;
 import net.tourbook.preferences.ITourbookPreferences;
 import net.tourbook.preferences.PrefPageDatabase;
@@ -13,59 +14,75 @@ import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.jface.action.ContributionItem;
 import org.eclipse.jface.action.IContributionManager;
-import org.eclipse.jface.action.StatusLineLayoutData;
+import org.eclipse.jface.layout.GridDataFactory;
+import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.util.IPropertyChangeListener;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.custom.CLabel;
 import org.eclipse.swt.events.MouseListener;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.ToolBar;
+import org.eclipse.swt.widgets.ToolItem;
 import org.eclipse.ui.dialogs.PreferencesUtil;
 
 public class ExternalDbStatusContribution extends ContributionItem {
 
-   public static final String      ID                = "net.tourbook.statusline.externalDbStatus"; //$NON-NLS-1$
+   public static final String            ID                = "net.tourbook.coolbar.externalDbStatus"; //$NON-NLS-1$
 
-   private static final int        POLL_INTERVAL_MS  = 10_000;
-   private static final int        SOCKET_TIMEOUT_MS = 1_500;
+   private static final IPreferenceStore _prefStore        = TourbookPlugin.getPrefStore();
 
-   private final IPreferenceStore  _prefStore        = TourbookPlugin.getPrefStore();
+   private static final int              POLL_INTERVAL_MS  = 10_000;
+   private static final int              SOCKET_TIMEOUT_MS = 1_500;
 
-   private CLabel                  _lblStatus;
-   private Job                     _monitorJob;
-   private IPropertyChangeListener _prefListener;
+   private Composite                     _container;
+   private Label                         _lblStatus;
+   private ToolItem                      _toolItem;
+
+   private Job                           _monitorJob;
+   private IPropertyChangeListener       _prefListener;
+
+   private Boolean                       _lastIsRunning;
+   private DbConnectionProfile           _lastProfile;
 
    public ExternalDbStatusContribution() {
+
       super(ID);
+
       createMonitorJob();
       addPrefListener();
-      updateVisibilityAndSchedule();
+      setVisible(isStatusVisible());
    }
 
-   @Override
-   public void fill(final Composite parent) {
+   private void addPrefListener() {
 
-      if (!isVisible()) {
-         return;
+      _prefListener = event -> {
+         final String prop = event.getProperty();
+         if (prop.equals(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS)
+               || prop.equals(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_TYPE)
+               || prop.startsWith(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_PREFIX)) {
+            Display.getDefault().asyncExec(this::updateVisibilityAndSchedule);
+         }
+      };
+
+      _prefStore.addPropertyChangeListener(_prefListener);
+   }
+
+   private void applyStatusTextAndColor(final boolean isRunning, final DbConnectionProfile profile) {
+
+      final String summary = profile.getSummary();
+
+      if (isRunning) {
+         _lblStatus.setText("SQL DB: Online"); //$NON-NLS-1$
+         _lblStatus.setForeground(Display.getCurrent().getSystemColor(
+               UI.IS_DARK_THEME ? SWT.COLOR_GREEN : SWT.COLOR_DARK_GREEN));
+         _lblStatus.setToolTipText("External SQL Server is running (" + summary + ")\nClick to open Database Preferences"); //$NON-NLS-1$ //$NON-NLS-2$
+      } else {
+         _lblStatus.setText("SQL DB: Offline"); //$NON-NLS-1$
+         _lblStatus.setForeground(Display.getCurrent().getSystemColor(SWT.COLOR_RED));
+         _lblStatus.setToolTipText("External SQL Server is NOT reachable (" + summary + ")\nClick to open Database Preferences"); //$NON-NLS-1$ //$NON-NLS-2$
       }
-
-      final Label sep = new Label(parent, SWT.SEPARATOR);
-      final StatusLineLayoutData sepData = new StatusLineLayoutData();
-      sepData.heightHint = 16;
-      sep.setLayoutData(sepData);
-
-      _lblStatus = new CLabel(parent, SWT.NONE);
-      final StatusLineLayoutData layoutData = new StatusLineLayoutData();
-      layoutData.widthHint = 130;
-      _lblStatus.setLayoutData(layoutData);
-      _lblStatus.setText("SQL DB: ...");
-      _lblStatus.setCursor(Display.getDefault().getSystemCursor(SWT.CURSOR_HAND));
-      _lblStatus.addMouseListener(MouseListener.mouseUpAdapter(e -> openDatabasePreferences()));
-
-      _monitorJob.cancel();
-      _monitorJob.schedule();
    }
 
    private void createMonitorJob() {
@@ -98,6 +115,56 @@ public class ExternalDbStatusContribution extends ContributionItem {
       _monitorJob.setSystem(true);
    }
 
+   @Override
+   public void dispose() {
+
+      if (_monitorJob != null) {
+         _monitorJob.cancel();
+      }
+      if (_prefListener != null) {
+         _prefStore.removePropertyChangeListener(_prefListener);
+      }
+
+      super.dispose();
+   }
+
+   @Override
+   public void fill(final ToolBar toolbar, final int index) {
+
+      if (!isVisible()) {
+         return;
+      }
+
+      _container = new Composite(toolbar, SWT.NONE);
+      GridLayoutFactory.fillDefaults().margins(6, 0).spacing(0, 0).applyTo(_container);
+      {
+         _lblStatus = new Label(_container, SWT.NONE);
+         _lblStatus.setCursor(Display.getDefault().getSystemCursor(SWT.CURSOR_HAND));
+         _lblStatus.addMouseListener(MouseListener.mouseUpAdapter(e -> openDatabasePreferences()));
+
+         GridDataFactory.fillDefaults()
+               .align(SWT.FILL, SWT.CENTER)
+               .grab(true, true)
+               .applyTo(_lblStatus);
+
+         if (_lastIsRunning != null && _lastProfile != null) {
+            applyStatusTextAndColor(_lastIsRunning, _lastProfile);
+         } else {
+            _lblStatus.setText("SQL DB: Offline"); //$NON-NLS-1$
+         }
+      }
+
+      _toolItem = index >= 0
+            ? new ToolItem(toolbar, SWT.SEPARATOR, index)
+            : new ToolItem(toolbar, SWT.SEPARATOR);
+
+      _toolItem.setControl(_container);
+      _toolItem.setWidth(_container.computeSize(SWT.DEFAULT, SWT.DEFAULT).x);
+
+      _monitorJob.cancel();
+      _monitorJob.schedule();
+   }
+
    private boolean isServerReachable(final String host, final int port) {
 
       if (host == null || host.isBlank() || port <= 0) {
@@ -112,52 +179,9 @@ public class ExternalDbStatusContribution extends ContributionItem {
       }
    }
 
-   private void updateStatusUI(final boolean isRunning, final DbConnectionProfile profile) {
+   private boolean isStatusVisible() {
 
-      final String summary = profile.getSummary();
-
-      if (isRunning) {
-         _lblStatus.setText("SQL DB: Online");
-         _lblStatus.setForeground(Display.getCurrent().getSystemColor(SWT.COLOR_DARK_GREEN));
-         _lblStatus.setToolTipText("External SQL Server is running (" + summary + ")\nClick to open Database Preferences");
-      } else {
-         _lblStatus.setText("SQL DB: Offline");
-         _lblStatus.setForeground(Display.getCurrent().getSystemColor(SWT.COLOR_RED));
-         _lblStatus.setToolTipText("External SQL Server is NOT reachable (" + summary + ")\nClick to open Database Preferences");
-      }
-   }
-
-   private void updateVisibilityAndSchedule() {
-
-      final boolean shouldShow = _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS);
-
-      setVisible(shouldShow);
-
-      final IContributionManager parent = getParent();
-      if (parent != null) {
-         parent.update(true);
-      }
-
-      if (shouldShow) {
-         _monitorJob.cancel();
-         _monitorJob.schedule();
-      } else {
-         _monitorJob.cancel();
-      }
-   }
-
-   private void addPrefListener() {
-
-      _prefListener = event -> {
-         final String prop = event.getProperty();
-         if (prop.equals(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS)
-               || prop.equals(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_TYPE)
-               || prop.startsWith(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_PREFIX)) {
-            Display.getDefault().asyncExec(this::updateVisibilityAndSchedule);
-         }
-      };
-
-      _prefStore.addPropertyChangeListener(_prefListener);
+      return _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS);
    }
 
    private void openDatabasePreferences() {
@@ -169,16 +193,44 @@ public class ExternalDbStatusContribution extends ContributionItem {
             null).open();
    }
 
-   @Override
-   public void dispose() {
+   private void updateStatusUI(final boolean isRunning, final DbConnectionProfile profile) {
 
-      if (_monitorJob != null) {
+      _lastIsRunning = isRunning;
+      _lastProfile = profile;
+
+      applyStatusTextAndColor(isRunning, profile);
+
+      _container.layout(true, true);
+
+      if (_toolItem != null && !_toolItem.isDisposed()) {
+         _toolItem.setWidth(_container.computeSize(SWT.DEFAULT, SWT.DEFAULT).x);
+         final ToolBar toolBar = _toolItem.getParent();
+         toolBar.pack(true);
+         if (toolBar.getParent() != null) {
+            toolBar.getParent().layout(true, true);
+         }
+      }
+   }
+
+   private void updateVisibilityAndSchedule() {
+
+      final boolean shouldShow = isStatusVisible();
+
+      if (isVisible() != shouldShow) {
+
+         setVisible(shouldShow);
+
+         final IContributionManager parent = getParent();
+         if (parent != null) {
+            parent.update(true);
+         }
+      }
+
+      if (shouldShow) {
+         _monitorJob.cancel();
+         _monitorJob.schedule();
+      } else {
          _monitorJob.cancel();
       }
-      if (_prefListener != null) {
-         _prefStore.removePropertyChangeListener(_prefListener);
-      }
-
-      super.dispose();
    }
 }

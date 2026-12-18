@@ -85,6 +85,7 @@ class ApplicationActionBarAdvisor extends ActionBarAdvisor {
    private ActionTourGeoFilter                _actionTourFilter_Geo;
    private ActionTourTagFilter                _actionTourFilter_Tag;
 
+   private ExternalDbStatusContribution       _contribItem_ExternalDbStatus;
    private ContributionItem_MeasurementSystem _contribItem_MeasurementSystem;
    private ContributionItem_Person            _contribItem_PersonSelector;
    private ContributionItem_RestartApp        _contribItem_RestartApp;
@@ -347,6 +348,16 @@ class ApplicationActionBarAdvisor extends ActionBarAdvisor {
             }
          }
       }
+      {
+         /*
+          * Toolbar: External SQL DB status
+          */
+         final IToolBarManager tbMgr = new ToolBarManager(SWT.FLAT | SWT.RIGHT);
+         tbMgr.add(_contribItem_ExternalDbStatus);
+
+         final ToolBarContributionItem tbContribItem = new ToolBarContributionItem(tbMgr, "externalDbStatus"); //$NON-NLS-1$
+         coolBarMgr.add(tbContribItem);
+      }
 
       // this must be set after the coolbar is created, otherwise it stops populating the coolbar
       TourTypeFilterManager.setToolBarContribItem(_contribItem_TourType);
@@ -365,14 +376,6 @@ class ApplicationActionBarAdvisor extends ActionBarAdvisor {
       menuBar.add(createMenu_40_Tool());
       menuBar.add(new GroupMarker(IWorkbenchActionConstants.MB_ADDITIONS));
       menuBar.add(createMenu_50_Help());
-   }
-
-   @Override
-   protected void fillStatusLine(final IStatusLineManager statusLine) {
-
-      // ... existing status line items ...
-
-      statusLine.add(new ExternalDbStatusContribution());
    }
 
    public ContributionItem_Person getPersonSelector() {
@@ -394,6 +397,7 @@ class ApplicationActionBarAdvisor extends ActionBarAdvisor {
       _actionTourFilter_Geo            = new ActionTourGeoFilter();
       _actionTourFilter_Tag            = new ActionTourTagFilter();
 
+      _contribItem_ExternalDbStatus    = new ExternalDbStatusContribution();
       _contribItem_MeasurementSystem   = new ContributionItem_MeasurementSystem();
       _contribItem_PersonSelector      = new ContributionItem_Person();
       _contribItem_RestartApp          = new ContributionItem_RestartApp();
