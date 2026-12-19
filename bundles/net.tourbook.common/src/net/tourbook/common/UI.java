@@ -2128,12 +2128,12 @@ public class UI {
    }
 
    /**
-    * Disposes an image resource, <code>null</code> should be applied to the disposed image that it
-    * doesn't retain a reference to the disposed Image object
+    * Disposes an image resource
     *
     * @param image
     *
-    * @return
+    * @return Returns <code>null</code> which should be applied to the disposed image
+    *         that it doesn't retain a reference to the disposed Image object
     */
    public static Image disposeResource(final Image image) {
 

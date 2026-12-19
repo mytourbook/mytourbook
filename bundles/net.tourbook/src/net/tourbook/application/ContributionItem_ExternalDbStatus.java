@@ -18,9 +18,9 @@ package net.tourbook.application;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 
+import net.tourbook.Images;
 import net.tourbook.common.UI;
 import net.tourbook.database.DbConnectionProfile;
-import net.tourbook.database.TourDatabase;
 import net.tourbook.preferences.ITourbookPreferences;
 import net.tourbook.preferences.PrefPageDatabase;
 
@@ -33,21 +33,12 @@ import org.eclipse.e4.ui.model.application.ui.basic.MWindow;
 import org.eclipse.e4.ui.workbench.modeling.EModelService;
 import org.eclipse.jface.action.ContributionItem;
 import org.eclipse.jface.action.IContributionManager;
-import org.eclipse.jface.layout.GridDataFactory;
-import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.util.IPropertyChangeListener;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.MouseListener;
-import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.graphics.Image;
-import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.PaletteData;
-import org.eclipse.swt.graphics.Point;
-import org.eclipse.swt.graphics.RGB;
-import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
-import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.ToolBar;
 import org.eclipse.swt.widgets.ToolItem;
 import org.eclipse.ui.IWorkbenchWindow;
@@ -69,21 +60,19 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
    private Boolean                       _lastIsRunning;
    private DbConnectionProfile           _lastProfile;
 
-   private ToolItem                      _toolItem;
-   private ToolItem                      _spacerToolItem;
-
-   private Color                         _darkOfflineColor = new Color(255, 92, 91);
-
    /*
     * UI controls
     */
-   private Composite _container;
-   private Label     _lblSqlStatus;
-   private Image     _spacerImage;
+   private ToolItem _toolItem;
+
+   private Image    _imageSqlOnline;
+   private Image    _imageSqlOffline;
 
    public ContributionItem_ExternalDbStatus() {
 
       super(ID);
+
+      initUI();
 
       createMonitorJob();
       addPrefListener();
@@ -111,31 +100,19 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
       _prefStore.addPropertyChangeListener(_prefListener);
    }
 
-   private void applyStatusTextAndColor(final boolean isRunning, final DbConnectionProfile profile) {
+   private void applyStatusIconAndTooltip(final boolean isRunning, final DbConnectionProfile profile) {
 
-      TourDatabase.isExternalDatabase();
       final String summary = profile.getSummary();
 
       if (isRunning) {
 
-         final Color fgColor = UI.IS_DARK_THEME
-               ? UI.SYS_COLOR_GREEN
-               : UI.SYS_COLOR_DARK_GREEN;
-
-         _lblSqlStatus.setText("SQL DB: Online");
-         _lblSqlStatus.setForeground(fgColor);
-         _lblSqlStatus.setToolTipText("External SQL Server is running\n%s\nClick to open Database Preferences"
-               .formatted(summary));
+         _toolItem.setImage(_imageSqlOnline);
+         _toolItem.setToolTipText("External SQL Server is running\n%s\nClick to open Database Preferences".formatted(summary));
 
       } else {
 
-         final Color fgColor = UI.IS_DARK_THEME
-               ? _darkOfflineColor
-               : UI.SYS_COLOR_RED;
-
-         _lblSqlStatus.setText("SQL DB: Offline");
-         _lblSqlStatus.setForeground(fgColor);
-         _lblSqlStatus.setToolTipText("External SQL Server is NOT reachable\n%s\nClick to open Database Preferences".formatted(summary));
+         _toolItem.setImage(_imageSqlOffline);
+         _toolItem.setToolTipText("External SQL Server is NOT reachable\n%s\nClick to open Database Preferences".formatted(summary));
       }
    }
 
@@ -153,7 +130,7 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
             final boolean isRunning = isServerReachable(profile.host(), profile.port());
 
             Display.getDefault().asyncExec(() -> {
-               if (_lblSqlStatus != null && !_lblSqlStatus.isDisposed()) {
+               if (_toolItem != null && !_toolItem.isDisposed()) {
                   updateUI_Status(isRunning, profile);
                }
             });
@@ -169,32 +146,6 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
       _monitorJob.setSystem(true);
    }
 
-   private void createUI_SqlStatus(final Composite parent) {
-
-      _container = new Composite(parent, SWT.NONE);
-      GridLayoutFactory.fillDefaults().margins(6, 0).spacing(0, 0).applyTo(_container);
-      {
-         _lblSqlStatus = new Label(_container, SWT.NONE);
-
-         // this is a quick (and dirty) fix that the color is not overwritten with the dark theme default color
-         _lblSqlStatus.setData("org.eclipse.e4.ui.css.disabled", Boolean.TRUE); //$NON-NLS-1$
-
-         _lblSqlStatus.setCursor(Display.getDefault().getSystemCursor(SWT.CURSOR_HAND));
-         _lblSqlStatus.addMouseListener(MouseListener.mouseUpAdapter(e -> openDatabasePreferences()));
-
-         GridDataFactory.fillDefaults()
-               .align(SWT.FILL, SWT.CENTER)
-               .grab(true, true)
-               .applyTo(_lblSqlStatus);
-
-         if (_lastIsRunning != null && _lastProfile != null) {
-            applyStatusTextAndColor(_lastIsRunning, _lastProfile);
-         } else {
-            _lblSqlStatus.setText("SQL DB: Offline");
-         }
-      }
-   }
-
    @Override
    public void dispose() {
 
@@ -205,7 +156,10 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
          _prefStore.removePropertyChangeListener(_prefListener);
       }
 
-      disposeSpacerImage();
+      disposeItems();
+
+      _imageSqlOffline = UI.disposeResource(_imageSqlOffline);
+      _imageSqlOnline = UI.disposeResource(_imageSqlOnline);
 
       super.dispose();
    }
@@ -216,15 +170,6 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
          _toolItem.dispose();
          _toolItem = null;
       }
-      if (_spacerToolItem != null && !_spacerToolItem.isDisposed()) {
-         _spacerToolItem.dispose();
-         _spacerToolItem = null;
-      }
-   }
-
-   private void disposeSpacerImage() {
-
-      _spacerImage = UI.disposeResource(_spacerImage);
    }
 
    @Override
@@ -234,31 +179,25 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
          return;
       }
 
-      disposeSpacerImage();
       disposeItems();
 
-      createUI_SqlStatus(toolbar);
-
-      final Point controlSize = _container.computeSize(SWT.DEFAULT, SWT.DEFAULT, true);
-
       _toolItem = index >= 0
-            ? new ToolItem(toolbar, SWT.SEPARATOR, index)
-            : new ToolItem(toolbar, SWT.SEPARATOR);
-
-      _toolItem.setControl(_container);
-      _toolItem.setWidth(controlSize.x);
-
-      // Force ToolBar row height on Windows so the Label is not clipped top/bottom
-      final PaletteData palette = new PaletteData(new RGB[] { new RGB(0, 0, 0) });
-      final ImageData imageData = new ImageData(1, controlSize.y + 4, 1, palette);
-      imageData.transparentPixel = 0;
-      _spacerImage = new Image(Display.getCurrent(), imageData);
-
-      _spacerToolItem = index >= 0
-            ? new ToolItem(toolbar, SWT.PUSH, index + 1)
+            ? new ToolItem(toolbar, SWT.PUSH, index)
             : new ToolItem(toolbar, SWT.PUSH);
-      _spacerToolItem.setImage(_spacerImage);
-      _spacerToolItem.setEnabled(false);
+
+      _toolItem.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> openDatabasePreferences()));
+
+      if (_lastIsRunning != null && _lastProfile != null) {
+         applyStatusIconAndTooltip(_lastIsRunning, _lastProfile);
+      } else {
+         _toolItem.setImage(_imageSqlOffline);
+      }
+   }
+
+   private void initUI() {
+
+      _imageSqlOnline = TourbookPlugin.getThemedImageDescriptor(Images.SqlServerOnline).createImage();
+      _imageSqlOffline = TourbookPlugin.getThemedImageDescriptor(Images.SqlServerOffline).createImage();
    }
 
    @Override
@@ -338,12 +277,7 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
          return;
       }
 
-      applyStatusTextAndColor(isRunning, profile);
-
-      final IContributionManager parent = getParent();
-      if (parent != null) {
-         parent.update(true);
-      }
+      applyStatusIconAndTooltip(isRunning, profile);
    }
 
    private void updateUI_VisibilityAndSchedule() {

@@ -223,6 +223,8 @@ public class Images {
    public static final String Show_POI                             = "show-poi.svg";                                //$NON-NLS-1$
    public static final String Smoothing                            = "smooth.svg";                                  //$NON-NLS-1$
    public static final String SplinePoint                          = "spline-point.svg";                            //$NON-NLS-1$
+   public static final String SqlServerOnline                      = "sql-server-online.svg";                       //$NON-NLS-1$
+   public static final String SqlServerOffline                     = "sql-server-offline.svg";                      //$NON-NLS-1$
    public static final String State_AdjustTemperature              = "state-temperature.svg";                       //$NON-NLS-1$
    public static final String State_Copy                           = "state-copy.svg";                              //$NON-NLS-1$
    public static final String State_Deleted_Backup                 = "state-delete-backup.svg";                     //$NON-NLS-1$
