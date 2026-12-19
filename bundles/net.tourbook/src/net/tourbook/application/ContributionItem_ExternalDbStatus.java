@@ -21,6 +21,7 @@ import java.net.Socket;
 import net.tourbook.Images;
 import net.tourbook.common.UI;
 import net.tourbook.database.DbConnectionProfile;
+import net.tourbook.database.TourDatabase;
 import net.tourbook.preferences.ITourbookPreferences;
 import net.tourbook.preferences.PrefPageDatabase;
 
@@ -63,8 +64,11 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
    /*
     * UI controls
     */
-   private ToolItem _toolItem;
+   private ToolItem _toolItemActiveDb;
+   private ToolItem _toolItemServerStatus;
 
+   private Image    _imageDbInternal;
+   private Image    _imageDbExternal;
    private Image    _imageSqlOnline;
    private Image    _imageSqlOffline;
 
@@ -90,30 +94,18 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
          final String prop = event.getProperty();
 
          if (prop.equals(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS)
+               || prop.equals(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL)
                || prop.equals(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_TYPE)
                || prop.startsWith(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_PREFIX)) {
 
-            Display.getDefault().asyncExec(() -> updateUI_VisibilityAndSchedule());
+            Display.getDefault().asyncExec(() -> {
+               updateUI_ApplyActiveDbIconAndTooltip();
+               updateUI_VisibilityAndSchedule();
+            });
          }
       };
 
       _prefStore.addPropertyChangeListener(_prefListener);
-   }
-
-   private void applyStatusIconAndTooltip(final boolean isRunning, final DbConnectionProfile profile) {
-
-      final String summary = profile.getSummary();
-
-      if (isRunning) {
-
-         _toolItem.setImage(_imageSqlOnline);
-         _toolItem.setToolTipText("External SQL Server is running\n%s\nClick to open Database Preferences".formatted(summary));
-
-      } else {
-
-         _toolItem.setImage(_imageSqlOffline);
-         _toolItem.setToolTipText("External SQL Server is NOT reachable\n%s\nClick to open Database Preferences".formatted(summary));
-      }
    }
 
    private void createMonitorJob() {
@@ -130,7 +122,7 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
             final boolean isRunning = isServerReachable(profile.host(), profile.port());
 
             Display.getDefault().asyncExec(() -> {
-               if (_toolItem != null && !_toolItem.isDisposed()) {
+               if (_toolItemServerStatus != null && !_toolItemServerStatus.isDisposed()) {
                   updateUI_Status(isRunning, profile);
                }
             });
@@ -158,6 +150,8 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
 
       disposeItems();
 
+      _imageDbInternal = UI.disposeResource(_imageDbInternal);
+      _imageDbExternal = UI.disposeResource(_imageDbExternal);
       _imageSqlOffline = UI.disposeResource(_imageSqlOffline);
       _imageSqlOnline = UI.disposeResource(_imageSqlOnline);
 
@@ -166,9 +160,14 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
 
    private void disposeItems() {
 
-      if (_toolItem != null && !_toolItem.isDisposed()) {
-         _toolItem.dispose();
-         _toolItem = null;
+      if (_toolItemActiveDb != null && !_toolItemActiveDb.isDisposed()) {
+         _toolItemActiveDb.dispose();
+         _toolItemActiveDb = null;
+      }
+
+      if (_toolItemServerStatus != null && !_toolItemServerStatus.isDisposed()) {
+         _toolItemServerStatus.dispose();
+         _toolItemServerStatus = null;
       }
    }
 
@@ -181,23 +180,38 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
 
       disposeItems();
 
-      _toolItem = index >= 0
+      final SelectionListener openPrefsListener = SelectionListener.widgetSelectedAdapter(e -> openDatabasePreferences());
+
+      // 1. Active database mode (Internal H2 vs External SQL)
+      _toolItemActiveDb = index >= 0
             ? new ToolItem(toolbar, SWT.PUSH, index)
             : new ToolItem(toolbar, SWT.PUSH);
+      _toolItemActiveDb.addSelectionListener(openPrefsListener);
+      updateUI_ApplyActiveDbIconAndTooltip();
 
-      _toolItem.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> openDatabasePreferences()));
+      // 2. External SQL server reachability (Online vs Offline)
+      _toolItemServerStatus = index >= 0
+            ? new ToolItem(toolbar, SWT.PUSH, index + 1)
+            : new ToolItem(toolbar, SWT.PUSH);
+      _toolItemServerStatus.addSelectionListener(openPrefsListener);
 
       if (_lastIsRunning != null && _lastProfile != null) {
-         applyStatusIconAndTooltip(_lastIsRunning, _lastProfile);
+         updateUI_ApplyStatusIconAndTooltip(_lastIsRunning, _lastProfile);
       } else {
-         _toolItem.setImage(_imageSqlOffline);
+         _toolItemServerStatus.setImage(_imageSqlOffline);
       }
    }
 
    private void initUI() {
 
-      _imageSqlOnline = TourbookPlugin.getThemedImageDescriptor(Images.SqlServerOnline).createImage();
-      _imageSqlOffline = TourbookPlugin.getThemedImageDescriptor(Images.SqlServerOffline).createImage();
+// SET_FORMATTING_OFF
+
+      _imageDbInternal  = TourbookPlugin.getThemedImageDescriptor(Images.Database_Internal).createImage();
+      _imageDbExternal  = TourbookPlugin.getThemedImageDescriptor(Images.Database_External).createImage();
+      _imageSqlOnline   = TourbookPlugin.getThemedImageDescriptor(Images.SqlServer_Online).createImage();
+      _imageSqlOffline  = TourbookPlugin.getThemedImageDescriptor(Images.SqlServer_Offline).createImage();
+
+// SET_FORMATTING_ON
    }
 
    @Override
@@ -232,18 +246,57 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
             null,
             null).open();
 
-      // update state just after closing the pref page
       if (isVisible()) {
          _monitorJob.cancel();
          _monitorJob.schedule();
       }
    }
 
-   /**
-    * This fixes the visibility, it is a complicated workaround, AI found it
-    *
-    * @param isShouldShow
-    */
+   private void updateUI_ApplyActiveDbIconAndTooltip() {
+
+      if (_toolItemActiveDb == null || _toolItemActiveDb.isDisposed()) {
+         return;
+      }
+
+      final boolean isRuntimeExternal = TourDatabase.isExternalDatabase();
+      final boolean isConfiguredExternal = _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL);
+      final DbConnectionProfile runtimeProfile = isRuntimeExternal
+            ? DbConnectionProfile.loadExternalFromPreferences()
+            : DbConnectionProfile.forInternalH2();
+
+      _toolItemActiveDb.setImage(isRuntimeExternal ? _imageDbExternal : _imageDbInternal);
+
+      final String activeLabel = isRuntimeExternal
+            ? "Active Database: External SQL Server\n%s".formatted(runtimeProfile.getSummary())
+            : "Active Database: Internal Embedded (H2)\n%s".formatted(runtimeProfile.getSummary());
+
+      final String restartNotice = (isRuntimeExternal != isConfiguredExternal)
+            ? "\n\nMode changed in preferences — restart MyTourbook to apply"
+            : UI.EMPTY_STRING;
+
+      _toolItemActiveDb.setToolTipText(activeLabel + restartNotice + "\n\nClick to open Database Preferences");
+   }
+
+   private void updateUI_ApplyStatusIconAndTooltip(final boolean isRunning, final DbConnectionProfile profile) {
+
+      if (_toolItemServerStatus == null || _toolItemServerStatus.isDisposed()) {
+         return;
+      }
+
+      final String summary = profile.getSummary();
+
+      if (isRunning) {
+
+         _toolItemServerStatus.setImage(_imageSqlOnline);
+         _toolItemServerStatus.setToolTipText("External SQL Server is running\n%s\n\nClick to open Database Preferences".formatted(summary));
+
+      } else {
+
+         _toolItemServerStatus.setImage(_imageSqlOffline);
+         _toolItemServerStatus.setToolTipText("External SQL Server is NOT reachable\n%s\n\nClick to open Database Preferences".formatted(summary));
+      }
+   }
+
    private void updateUI_E4ToolBarVisibility(final boolean isShouldShow) {
 
       final IWorkbenchWindow window = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
@@ -277,7 +330,7 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
          return;
       }
 
-      applyStatusIconAndTooltip(isRunning, profile);
+      updateUI_ApplyStatusIconAndTooltip(isRunning, profile);
    }
 
    private void updateUI_VisibilityAndSchedule() {

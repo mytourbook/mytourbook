@@ -2415,6 +2415,11 @@ public class TourDatabase {
       }
    }
 
+   /**
+    * @return Returns <code>true</code> when the external db is currently running. The configured
+    *         database is can be different and is set in
+    *         {@link ITourbookPreferences#TOUR_DATABASE_IS_EXTERNAL }
+    */
    public static boolean isExternalDatabase() {
       return _isExternalDatabase;
    }
