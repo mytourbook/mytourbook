@@ -20,6 +20,7 @@ import java.net.Socket;
 
 import net.tourbook.common.UI;
 import net.tourbook.database.DbConnectionProfile;
+import net.tourbook.database.TourDatabase;
 import net.tourbook.preferences.ITourbookPreferences;
 import net.tourbook.preferences.PrefPageDatabase;
 
@@ -38,6 +39,7 @@ import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.util.IPropertyChangeListener;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.MouseListener;
+import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.PaletteData;
@@ -52,9 +54,9 @@ import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.dialogs.PreferencesUtil;
 
-public class ExternalDbStatusContribution extends ContributionItem {
+public class ContributionItem_ExternalDbStatus extends ContributionItem {
 
-   public static final String            ID                = "net.tourbook.application.ExternalDbStatusContribution"; //$NON-NLS-1$
+   public static final String            ID                = "net.tourbook.application.ContributionItem_ExternalDbStatus"; //$NON-NLS-1$
 
    private static final IPreferenceStore _prefStore        = TourbookPlugin.getPrefStore();
 
@@ -70,6 +72,8 @@ public class ExternalDbStatusContribution extends ContributionItem {
    private ToolItem                      _toolItem;
    private ToolItem                      _spacerToolItem;
 
+   private Color                         _darkOfflineColor = new Color(255, 92, 91);
+
    /*
     * UI controls
     */
@@ -77,7 +81,7 @@ public class ExternalDbStatusContribution extends ContributionItem {
    private Label     _lblSqlStatus;
    private Image     _spacerImage;
 
-   public ExternalDbStatusContribution() {
+   public ContributionItem_ExternalDbStatus() {
 
       super(ID);
 
@@ -109,19 +113,29 @@ public class ExternalDbStatusContribution extends ContributionItem {
 
    private void applyStatusTextAndColor(final boolean isRunning, final DbConnectionProfile profile) {
 
+      TourDatabase.isExternalDatabase();
       final String summary = profile.getSummary();
 
       if (isRunning) {
 
+         final Color fgColor = UI.IS_DARK_THEME
+               ? UI.SYS_COLOR_GREEN
+               : UI.SYS_COLOR_DARK_GREEN;
+
          _lblSqlStatus.setText("SQL DB: Online");
-         _lblSqlStatus.setForeground(Display.getCurrent().getSystemColor(UI.IS_DARK_THEME ? SWT.COLOR_GREEN : SWT.COLOR_DARK_GREEN));
-         _lblSqlStatus.setToolTipText("External SQL Server is running\n(%s)\nClick to open Database Preferences".formatted(summary));
+         _lblSqlStatus.setForeground(fgColor);
+         _lblSqlStatus.setToolTipText("External SQL Server is running\n%s\nClick to open Database Preferences"
+               .formatted(summary));
 
       } else {
 
+         final Color fgColor = UI.IS_DARK_THEME
+               ? _darkOfflineColor
+               : UI.SYS_COLOR_RED;
+
          _lblSqlStatus.setText("SQL DB: Offline");
-         _lblSqlStatus.setForeground(Display.getCurrent().getSystemColor(SWT.COLOR_RED));
-         _lblSqlStatus.setToolTipText("External SQL Server is NOT reachable\n(%s)\nClick to open Database Preferences".formatted(summary));
+         _lblSqlStatus.setForeground(fgColor);
+         _lblSqlStatus.setToolTipText("External SQL Server is NOT reachable\n%s\nClick to open Database Preferences".formatted(summary));
       }
    }
 
@@ -162,7 +176,7 @@ public class ExternalDbStatusContribution extends ContributionItem {
       {
          _lblSqlStatus = new Label(_container, SWT.NONE);
 
-         // this is a quick fix that the color is not overwritten with the dark theme
+         // this is a quick (and dirty) fix that the color is not overwritten with the dark theme default color
          _lblSqlStatus.setData("org.eclipse.e4.ui.css.disabled", Boolean.TRUE); //$NON-NLS-1$
 
          _lblSqlStatus.setCursor(Display.getDefault().getSystemCursor(SWT.CURSOR_HAND));
@@ -278,6 +292,12 @@ public class ExternalDbStatusContribution extends ContributionItem {
             PrefPageDatabase.ID,
             null,
             null).open();
+
+      // update state just after closing the pref page
+      if (isVisible()) {
+         _monitorJob.cancel();
+         _monitorJob.schedule();
+      }
    }
 
    /**

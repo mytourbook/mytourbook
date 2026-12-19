@@ -151,10 +151,12 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
    protected Control createContents(final Composite parent) {
 
       if (!_isStartupMode && TourManager.isTourModified()) {
-         return createUI_UnsavedTourWarning(parent);
+         return createUI_99_UnsavedTourWarning(parent);
       }
 
       initUI(parent);
+
+      UI.createLabel(parent, "Use the internal embedded database or configure an external SQL server");
 
       _scrolledContainer = new ScrolledComposite(parent, SWT.V_SCROLL);
       _scrolledContainer.setExpandHorizontal(true);
@@ -263,6 +265,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 //      container.setBackground(UI.SYS_COLOR_YELLOW);
       {
          createUI_40_ExternalServer(container);
+         createUI_50_SqlServerStatus(container);
          createUI_60_Migration(container);
          createUI_90_RestartHint(container);
       }
@@ -282,13 +285,8 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 //      group.setBackground(UI.SYS_COLOR_GREEN);
       {
          {
-            _chkShowWorkbenchStatus = new Button(group, SWT.CHECK);
-            _chkShowWorkbenchStatus.setText("Show external SQL server status in the workbench status bar");
-            GridDataFactory.fillDefaults().span(4, 1).indent(0, 6).applyTo(_chkShowWorkbenchStatus);
-         }
-         {
             // Server Type
-            UI.createLabel(group, "Server Type");
+            UI.createLabel(group, "Server T&ype");
 
             _comboServerType = new Combo(group, SWT.READ_ONLY | SWT.DROP_DOWN);
             _comboServerType.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> onSelectExternalServerType()));
@@ -296,14 +294,14 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
          }
          {
             // Host
-            UI.createLabel(group, "Host");
+            UI.createLabel(group, "&Host");
 
             _txtHost = new Text(group, SWT.BORDER);
             gd3.applyTo(_txtHost);
          }
          {
             // Port
-            UI.createLabel(group, "Port");
+            UI.createLabel(group, "Po&rt");
             _spinnerPort = new Spinner(group, SWT.BORDER);
             _spinnerPort.setMinimum(1);
             _spinnerPort.setMaximum(65535);
@@ -312,36 +310,36 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
          }
          {
             // Database Name
-            UI.createLabel(group, "Database Name");
+            UI.createLabel(group, "Database &Name");
             _txtDbName = new Text(group, SWT.BORDER);
             gd3.applyTo(_txtDbName);
          }
          {
             // Schema
             _lblSchema = new Label(group, SWT.NONE);
-            _lblSchema.setText("Schema");
+            _lblSchema.setText("Sche&ma");
             _txtSchema = new Text(group, SWT.BORDER);
             gd3.applyTo(_txtSchema);
          }
          {
             // Username + Password
-            UI.createLabel(group, "Username");
+            UI.createLabel(group, "&Username");
             _txtUser = new Text(group, SWT.BORDER);
             gd3.applyTo(_txtUser);
 
-            UI.createLabel(group, "Password");
+            UI.createLabel(group, "Pass&word");
             _txtPassword = new Text(group, SWT.BORDER | SWT.PASSWORD);
             gd3.applyTo(_txtPassword);
          }
          {
             // JDBC Options
-            UI.createLabel(group, "JDBC Options");
+            UI.createLabel(group, "JDBC &Options");
             _txtJdbcOptions = new Text(group, SWT.BORDER);
             gd3.applyTo(_txtJdbcOptions);
          }
          {
             // JDBC Driver JAR (optional external JAR override)
-            UI.createLabel(group, "JDBC Driver JAR");
+            UI.createLabel(group, "JDBC Dri&ver JAR");
             final Composite container = new Composite(group, SWT.NONE);
             gd3.applyTo(container);
             GridLayoutFactory.fillDefaults().numColumns(2).applyTo(container);
@@ -357,7 +355,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
          {
             // Test Connection + Status
             _btnTestConnection = new Button(group, SWT.PUSH);
-            _btnTestConnection.setText("Test Connection");
+            _btnTestConnection.setText("&Test Connection");
             _btnTestConnection.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> onTestConnection()));
             GridDataFactory.fillDefaults()
                   .align(SWT.BEGINNING, SWT.BEGINNING)
@@ -373,11 +371,18 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       }
    }
 
+   private void createUI_50_SqlServerStatus(final Composite parent) {
+
+      _chkShowWorkbenchStatus = new Button(parent, SWT.CHECK);
+      _chkShowWorkbenchStatus.setText("Show external SQL server status in the a&pp toolbar");
+      GridDataFactory.fillDefaults().span(4, 1).applyTo(_chkShowWorkbenchStatus);
+   }
+
    private void createUI_60_Migration(final Composite parent) {
 
       final Group group = new Group(parent, SWT.NONE);
       group.setText("Database Migration");
-      GridDataFactory.fillDefaults().grab(true, false).applyTo(group);
+      GridDataFactory.fillDefaults().grab(true, false).indent(0, 10).applyTo(group);
       GridLayoutFactory.swtDefaults().numColumns(1).applyTo(group);
       {
          _lblActiveDbStatus = new Label(group, SWT.WRAP);
@@ -403,20 +408,19 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       lblHint.setText("Note: Switching databases or changing server settings requires restarting MyTourbook");
       lblHint.setVisible(!_isStartupMode);
       GridDataFactory.fillDefaults()
-//          .grab(true, false)
             .align(SWT.BEGINNING, SWT.FILL)
             .applyTo(lblHint);
    }
 
-   private Control createUI_UnsavedTourWarning(final Composite parent) {
+   private Control createUI_99_UnsavedTourWarning(final Composite parent) {
 
       final Composite container = new Composite(parent, SWT.NONE);
       GridDataFactory.fillDefaults().grab(true, true).applyTo(container);
       GridLayoutFactory.fillDefaults().numColumns(1).applyTo(container);
       {
          final Label lblWarning = new Label(container, SWT.WRAP);
-         lblWarning.setText("A tour is currently modified in the Tour Editor or Tour Chart.\n\n"
-               + "Please save or discard your changes before opening the Database preferences.");
+         lblWarning.setText(
+               "A tour is currently modified in the Tour Editor or Tour Chart.\n\nSave or discard your changes before opening the Database preferences.");
          GridDataFactory.fillDefaults().grab(true, false).applyTo(lblWarning);
       }
 
@@ -470,10 +474,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
    }
 
    @Override
-   public void init(final IWorkbench workbench) {
-
-      setDescription("Use the internal embedded database or configure an external SQL server");
-   }
+   public void init(final IWorkbench workbench) {}
 
    private void initUI(final Composite parent) {
 
@@ -653,18 +654,19 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
       _radioInternalDb.setSelection(true);
       _radioExternalDb.setSelection(false);
+
       _txtInternalPath.setText(TourDatabase.getInternalDatabasePath());
 
       _chkShowWorkbenchStatus.setSelection(_prefStore.getDefaultBoolean(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS));
 
-      for (final SqlDialectType type : ALL_EXTERNAL_SQL_DIALECTS) {
+      for (final SqlDialectType dialectType : ALL_EXTERNAL_SQL_DIALECTS) {
 
-         final ISqlDialect dialect = SqlDialectFactory.getDialect(type);
+         final ISqlDialect dialect = SqlDialectFactory.getDialect(dialectType);
 
-         _allProfilesByDialect.put(type,
+         _allProfilesByDialect.put(dialectType,
 
                new DbConnectionProfile(
-                     type,
+                     dialectType,
                      "localhost", //$NON-NLS-1$
                      dialect.defaultPort(),
                      "mytourbook", //$NON-NLS-1$

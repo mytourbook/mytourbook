@@ -85,7 +85,7 @@ class ApplicationActionBarAdvisor extends ActionBarAdvisor {
    private ActionTourGeoFilter                _actionTourFilter_Geo;
    private ActionTourTagFilter                _actionTourFilter_Tag;
 
-   private ExternalDbStatusContribution       _contribItem_ExternalDbStatus;
+   private ContributionItem_ExternalDbStatus  _contribItem_ExternalDbStatus;
    private ContributionItem_MeasurementSystem _contribItem_MeasurementSystem;
    private ContributionItem_Person            _contribItem_PersonSelector;
    private ContributionItem_RestartApp        _contribItem_RestartApp;
@@ -397,7 +397,7 @@ class ApplicationActionBarAdvisor extends ActionBarAdvisor {
       _actionTourFilter_Geo            = new ActionTourGeoFilter();
       _actionTourFilter_Tag            = new ActionTourTagFilter();
 
-      _contribItem_ExternalDbStatus    = new ExternalDbStatusContribution();
+      _contribItem_ExternalDbStatus    = new ContributionItem_ExternalDbStatus();
       _contribItem_MeasurementSystem   = new ContributionItem_MeasurementSystem();
       _contribItem_PersonSelector      = new ContributionItem_Person();
       _contribItem_RestartApp          = new ContributionItem_RestartApp();
