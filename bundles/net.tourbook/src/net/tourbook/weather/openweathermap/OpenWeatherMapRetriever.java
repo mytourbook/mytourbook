@@ -145,10 +145,13 @@ public class OpenWeatherMapRetriever extends HistoricalWeatherRetriever {
                   hourlyDateTime * 1000L,
                   tour.getTimeZoneId());
 
-            final net.tourbook.weather.openweathermap.List currentAirPollutionResult = airPollutionResult.list().stream()
-                  .filter(list -> list.dt() == hourlyDateTime)
-                  .findAny()
-                  .orElse(null);
+            final net.tourbook.weather.openweathermap.List currentAirPollutionResult = airPollutionResult == null
+                  ? null
+                  : airPollutionResult.list()
+                        .stream()
+                        .filter(list -> list.dt() == hourlyDateTime)
+                        .findAny()
+                        .orElse(null);
 
             final int airQualityIndex = currentAirPollutionResult == null
                   ? 0
