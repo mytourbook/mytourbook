@@ -73,8 +73,10 @@ public class Images {
    public static final String Cursor_Photo_Move                    = "cursor-photo-move.svg";                       //$NON-NLS-1$
    public static final String Cursor_Photo_Select                  = "cursor-photo-select.svg";                     //$NON-NLS-1$
    public static final String Cursor_Select                        = "cursor-select.svg";                           //$NON-NLS-1$
-   public static final String Database_External                    = "database-external.svg";                       //$NON-NLS-1$
-   public static final String Database_Internal                    = "database-internal.svg";                       //$NON-NLS-1$
+   public static final String Database_Internal_Ext_Online         = "database-internal-ext-online.svg";            //$NON-NLS-1$
+   public static final String Database_Internal_Ext_Offline        = "database-internal-ext-offline.svg";           //$NON-NLS-1$
+   public static final String Database_External_Online             = "database-external-online.svg";                //$NON-NLS-1$
+   public static final String Database_External_Offline            = "database-external-offline.svg";               //$NON-NLS-1$
    public static final String EasyImport_Harddrive                 = "hard-drive.svg";                              //$NON-NLS-1$
    public static final String EditRow                              = "edit-row.svg";                                //$NON-NLS-1$
    public static final String EditTour                             = "tour-editor.svg";                             //$NON-NLS-1$
@@ -225,8 +227,6 @@ public class Images {
    public static final String Show_POI                             = "show-poi.svg";                                //$NON-NLS-1$
    public static final String Smoothing                            = "smooth.svg";                                  //$NON-NLS-1$
    public static final String SplinePoint                          = "spline-point.svg";                            //$NON-NLS-1$
-   public static final String SqlServer_Online                     = "sql-server-online.svg";                       //$NON-NLS-1$
-   public static final String SqlServer_Offline                    = "sql-server-offline.svg";                      //$NON-NLS-1$
    public static final String State_AdjustTemperature              = "state-temperature.svg";                       //$NON-NLS-1$
    public static final String State_Copy                           = "state-copy.svg";                              //$NON-NLS-1$
    public static final String State_Deleted_Backup                 = "state-delete-backup.svg";                     //$NON-NLS-1$

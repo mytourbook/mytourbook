@@ -242,17 +242,22 @@ public class Application implements IApplication {
 
       final Shell shell = new Shell(UI.display);
       try {
+
+         final DbConnectionProfile profile = DbConnectionProfile.loadExternalFromPreferences();
+
+         final String sqlServer = profile.getSummary();
+
          final MessageDialog dialog = new MessageDialog(
                shell,
                Messages.App_Title,
                null,
-               "Could not connect to the configured external SQL database:\n\n%s".formatted(errorDetails),
+               "Could not connect to the configured external SQL database:\n\n%s\n\n%s".formatted(sqlServer, errorDetails),
                MessageDialog.ERROR,
                new String[] {
-                     "Retry",
-                     "Database Settings...",
-                     "Use Internal Database (H2)",
-                     "Exit"
+                     "&Retry Connecting",
+                     "&Database Settings...",
+                     "Use &Internal Database (H2)",
+                     "&Exit"
                },
                0);
 

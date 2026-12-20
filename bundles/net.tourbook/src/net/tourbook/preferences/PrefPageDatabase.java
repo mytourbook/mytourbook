@@ -107,7 +107,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
    private Button              _btnCopyInternalToExternal;
    private Button              _btnCopyExternalToInternal;
 
-   private Button              _chkShowWorkbenchStatus;
+   private Button              _chkShowServerStatus;
    private Button              _radioInternalDb;
    private Button              _radioExternalDb;
 
@@ -172,6 +172,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       {
          createUI_10_ModeSelectorGroup(_pageContainer);
          createUI_20_InternalDb(_pageContainer);
+         createUI_22_ServerStatus(_pageContainer);
          createUI_30_ExternalSection(_pageContainer);
       }
 
@@ -195,13 +196,14 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       GridDataFactory.fillDefaults().grab(true, false).applyTo(group);
       GridLayoutFactory.swtDefaults().numColumns(2).applyTo(group);
       {
-         _radioInternalDb = new Button(group, SWT.RADIO);
-         _radioInternalDb.setText(Messages.Pref_TourDb_Radio_Internal);
-//       _radioInternalDb.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateUI_PageBook()));
+         {
+            _radioInternalDb = new Button(group, SWT.RADIO);
+            _radioInternalDb.setText(Messages.Pref_TourDb_Radio_Internal);
 
-         _radioExternalDb = new Button(group, SWT.RADIO);
-         _radioExternalDb.setText(Messages.Pref_TourDb_Radio_External);
-         _radioExternalDb.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateUI_ExternalSection(true)));
+            _radioExternalDb = new Button(group, SWT.RADIO);
+            _radioExternalDb.setText(Messages.Pref_TourDb_Radio_External);
+            _radioExternalDb.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateUI_ExternalSection(true)));
+         }
       }
    }
 
@@ -221,16 +223,18 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
          // this location is always in the workbench sub folder
          _txtInternalPath.setEnabled(false);
-
-         final Label lblInfo = new Label(group, SWT.WRAP);
-         lblInfo.setText("Stores all tours locally in an embedded H2 database");
-         GridDataFactory.fillDefaults()
-               .span(2, 1)
-               .grab(true, false)
-               .indent(0, 6)
-               .applyTo(lblInfo);
       }
    }
+
+   private void createUI_22_ServerStatus(final Composite parent) {
+
+      {
+         // server status
+         _chkShowServerStatus = new Button(parent, SWT.CHECK);
+         _chkShowServerStatus.setText("Show server status in the a&pp toolbar");
+         GridDataFactory.fillDefaults().span(2, 1).applyTo(_chkShowServerStatus);
+      }
+  }
 
    private void createUI_30_ExternalSection(final Composite parent) {
 
@@ -265,7 +269,6 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 //      container.setBackground(UI.SYS_COLOR_YELLOW);
       {
          createUI_40_ExternalServer(container);
-         createUI_50_SqlServerStatus(container);
          createUI_60_Migration(container);
          createUI_90_RestartHint(container);
       }
@@ -369,13 +372,6 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
                   .applyTo(_lblConnectionStatus);
          }
       }
-   }
-
-   private void createUI_50_SqlServerStatus(final Composite parent) {
-
-      _chkShowWorkbenchStatus = new Button(parent, SWT.CHECK);
-      _chkShowWorkbenchStatus.setText("Show external SQL server status in the a&pp toolbar");
-      GridDataFactory.fillDefaults().span(4, 1).applyTo(_chkShowWorkbenchStatus);
    }
 
    private void createUI_60_Migration(final Composite parent) {
@@ -657,7 +653,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
       _txtInternalPath.setText(TourDatabase.getInternalDatabasePath());
 
-      _chkShowWorkbenchStatus.setSelection(_prefStore.getDefaultBoolean(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS));
+      _chkShowServerStatus.setSelection(_prefStore.getDefaultBoolean(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS));
 
       for (final SqlDialectType dialectType : ALL_EXTERNAL_SQL_DIALECTS) {
 
@@ -730,7 +726,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
       final boolean isExpanded = isExternalDB || isSavedExpanded;
       _expandableExternal.setExpanded(isExpanded);
 
-      _chkShowWorkbenchStatus.setSelection(_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS));
+      _chkShowServerStatus.setSelection(_prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS));
 
       _txtInternalPath.setText(TourDatabase.getInternalDatabasePath());
 
@@ -767,7 +763,7 @@ public class PrefPageDatabase extends PreferencePage implements IWorkbenchPrefer
 
       _prefStore.setValue(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL, isExternal);
       _prefStore.setValue(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_TYPE, selectedExtType.name());
-      _prefStore.setValue(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS, _chkShowWorkbenchStatus.getSelection());
+      _prefStore.setValue(ITourbookPreferences.TOUR_DATABASE_IS_SHOW_EXTERNAL_DB_STATUS, _chkShowServerStatus.getSelection());
 
       for (final DbConnectionProfile profile : _allProfilesByDialect.values()) {
          profile.saveToPreferences();

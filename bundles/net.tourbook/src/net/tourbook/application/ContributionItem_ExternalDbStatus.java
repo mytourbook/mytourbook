@@ -64,13 +64,12 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
    /*
     * UI controls
     */
-   private ToolItem _toolItemActiveDb;
    private ToolItem _toolItemServerStatus;
 
-   private Image    _imageDbInternal;
-   private Image    _imageDbExternal;
-   private Image    _imageSqlOnline;
-   private Image    _imageSqlOffline;
+   private Image    _imageInternal_SqlOnline;
+   private Image    _imageInternal_SqlOffline;
+   private Image    _imageExternal_SqlOnline;
+   private Image    _imageExternal_SqlOffline;
 
    public ContributionItem_ExternalDbStatus() {
 
@@ -99,7 +98,7 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
                || prop.startsWith(ITourbookPreferences.TOUR_DATABASE_EXTERNAL_PREFIX)) {
 
             Display.getDefault().asyncExec(() -> {
-               updateUI_ApplyActiveDbIconAndTooltip();
+               updateUI_StatusIconAndTooltip();
                updateUI_VisibilityAndSchedule();
             });
          }
@@ -150,20 +149,15 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
 
       disposeItems();
 
-      _imageDbInternal = UI.disposeResource(_imageDbInternal);
-      _imageDbExternal = UI.disposeResource(_imageDbExternal);
-      _imageSqlOffline = UI.disposeResource(_imageSqlOffline);
-      _imageSqlOnline = UI.disposeResource(_imageSqlOnline);
+      _imageInternal_SqlOnline = UI.disposeResource(_imageInternal_SqlOnline);
+      _imageInternal_SqlOffline = UI.disposeResource(_imageInternal_SqlOffline);
+      _imageExternal_SqlOnline = UI.disposeResource(_imageExternal_SqlOnline);
+      _imageExternal_SqlOffline = UI.disposeResource(_imageExternal_SqlOffline);
 
       super.dispose();
    }
 
    private void disposeItems() {
-
-      if (_toolItemActiveDb != null && !_toolItemActiveDb.isDisposed()) {
-         _toolItemActiveDb.dispose();
-         _toolItemActiveDb = null;
-      }
 
       if (_toolItemServerStatus != null && !_toolItemServerStatus.isDisposed()) {
          _toolItemServerStatus.dispose();
@@ -180,38 +174,21 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
 
       disposeItems();
 
-      final SelectionListener openPrefsListener = SelectionListener.widgetSelectedAdapter(e -> openDatabasePreferences());
-
-      // 1. Active database mode (Internal H2 vs External SQL)
-      _toolItemActiveDb = index >= 0
+      _toolItemServerStatus = index >= 0
             ? new ToolItem(toolbar, SWT.PUSH, index)
             : new ToolItem(toolbar, SWT.PUSH);
-      _toolItemActiveDb.addSelectionListener(openPrefsListener);
-      updateUI_ApplyActiveDbIconAndTooltip();
 
-      // 2. External SQL server reachability (Online vs Offline)
-      _toolItemServerStatus = index >= 0
-            ? new ToolItem(toolbar, SWT.PUSH, index + 1)
-            : new ToolItem(toolbar, SWT.PUSH);
-      _toolItemServerStatus.addSelectionListener(openPrefsListener);
+      _toolItemServerStatus.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> openDatabasePreferences()));
 
-      if (_lastIsRunning != null && _lastProfile != null) {
-         updateUI_ApplyStatusIconAndTooltip(_lastIsRunning, _lastProfile);
-      } else {
-         _toolItemServerStatus.setImage(_imageSqlOffline);
-      }
+      updateUI_StatusIconAndTooltip();
    }
 
    private void initUI() {
 
-// SET_FORMATTING_OFF
-
-      _imageDbInternal  = TourbookPlugin.getThemedImageDescriptor(Images.Database_Internal).createImage();
-      _imageDbExternal  = TourbookPlugin.getThemedImageDescriptor(Images.Database_External).createImage();
-      _imageSqlOnline   = TourbookPlugin.getThemedImageDescriptor(Images.SqlServer_Online).createImage();
-      _imageSqlOffline  = TourbookPlugin.getThemedImageDescriptor(Images.SqlServer_Offline).createImage();
-
-// SET_FORMATTING_ON
+      _imageInternal_SqlOnline = TourbookPlugin.getThemedImageDescriptor(Images.Database_Internal_Ext_Online).createImage();
+      _imageInternal_SqlOffline = TourbookPlugin.getThemedImageDescriptor(Images.Database_Internal_Ext_Offline).createImage();
+      _imageExternal_SqlOnline = TourbookPlugin.getThemedImageDescriptor(Images.Database_External_Online).createImage();
+      _imageExternal_SqlOffline = TourbookPlugin.getThemedImageDescriptor(Images.Database_External_Offline).createImage();
    }
 
    @Override
@@ -246,57 +223,20 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
             null,
             null).open();
 
+      // update state just after closing the pref page
       if (isVisible()) {
          _monitorJob.cancel();
          _monitorJob.schedule();
       }
    }
 
-   private void updateUI_ApplyActiveDbIconAndTooltip() {
-
-      if (_toolItemActiveDb == null || _toolItemActiveDb.isDisposed()) {
-         return;
-      }
-
-      final boolean isRuntimeExternal = TourDatabase.isExternalDatabase();
-      final boolean isConfiguredExternal = _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL);
-      final DbConnectionProfile runtimeProfile = isRuntimeExternal
-            ? DbConnectionProfile.loadExternalFromPreferences()
-            : DbConnectionProfile.forInternalH2();
-
-      _toolItemActiveDb.setImage(isRuntimeExternal ? _imageDbExternal : _imageDbInternal);
-
-      final String activeLabel = isRuntimeExternal
-            ? "Active Database: External SQL Server\n%s".formatted(runtimeProfile.getSummary())
-            : "Active Database: Internal Embedded (H2)\n%s".formatted(runtimeProfile.getSummary());
-
-      final String restartNotice = (isRuntimeExternal != isConfiguredExternal)
-            ? "\n\nMode changed in preferences — restart MyTourbook to apply"
-            : UI.EMPTY_STRING;
-
-      _toolItemActiveDb.setToolTipText(activeLabel + restartNotice + "\n\nClick to open Database Preferences");
-   }
-
-   private void updateUI_ApplyStatusIconAndTooltip(final boolean isRunning, final DbConnectionProfile profile) {
-
-      if (_toolItemServerStatus == null || _toolItemServerStatus.isDisposed()) {
-         return;
-      }
-
-      final String summary = profile.getSummary();
-
-      if (isRunning) {
-
-         _toolItemServerStatus.setImage(_imageSqlOnline);
-         _toolItemServerStatus.setToolTipText("External SQL Server is running\n%s\n\nClick to open Database Preferences".formatted(summary));
-
-      } else {
-
-         _toolItemServerStatus.setImage(_imageSqlOffline);
-         _toolItemServerStatus.setToolTipText("External SQL Server is NOT reachable\n%s\n\nClick to open Database Preferences".formatted(summary));
-      }
-   }
-
+   /**
+    * Immediately show/hide state toolbar.
+    * <p>
+    * This fixes the visibility, it is a complicated workaround, AI found it
+    *
+    * @param isShouldShow
+    */
    private void updateUI_E4ToolBarVisibility(final boolean isShouldShow) {
 
       final IWorkbenchWindow window = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
@@ -330,7 +270,55 @@ public class ContributionItem_ExternalDbStatus extends ContributionItem {
          return;
       }
 
-      updateUI_ApplyStatusIconAndTooltip(isRunning, profile);
+      updateUI_StatusIconAndTooltip();
+   }
+
+   private void updateUI_StatusIconAndTooltip() {
+
+      if (_toolItemServerStatus == null || _toolItemServerStatus.isDisposed()) {
+         return;
+      }
+
+      final boolean isRuntimeExternal = TourDatabase.isExternalDatabase();
+      final boolean isConfiguredExternal = _prefStore.getBoolean(ITourbookPreferences.TOUR_DATABASE_IS_EXTERNAL);
+      final boolean isServerOnline = Boolean.TRUE.equals(_lastIsRunning);
+
+      final DbConnectionProfile activeProfile = isRuntimeExternal
+            ? DbConnectionProfile.loadExternalFromPreferences()
+            : DbConnectionProfile.forInternalH2();
+
+      final DbConnectionProfile externalProfile = _lastProfile != null
+            ? _lastProfile
+            : DbConnectionProfile.loadExternalFromPreferences();
+
+      // 1. Select icon
+      final Image icon;
+
+      if (isRuntimeExternal) {
+         icon = isServerOnline ? _imageExternal_SqlOnline : _imageExternal_SqlOffline;
+      } else {
+         icon = isServerOnline ? _imageInternal_SqlOnline : _imageInternal_SqlOffline;
+      }
+
+      _toolItemServerStatus.setImage(icon);
+
+      // 2. Build unified tooltip
+      final String activeText = isRuntimeExternal
+            ? "Active Database: External SQL Server\n%s".formatted(activeProfile.getSummary())
+            : "Active Database: Internal Embedded (H2)\n%s".formatted(activeProfile.getSummary());
+
+      final String restartNotice = (isRuntimeExternal != isConfiguredExternal)
+            ? "(Restart required to switch to %s)".formatted(isConfiguredExternal ? "External SQL" : "Internal H2")
+            : UI.EMPTY_STRING;
+
+      final String serverText = isServerOnline
+            ? "External SQL Server: Online (%s)".formatted(externalProfile.getSummary())
+            : "External SQL Server: Offline (%s)".formatted(externalProfile.getSummary());
+
+      _toolItemServerStatus.setToolTipText("%s\n%s\n\n%s\n\nClick to open Database Preferences".formatted(
+            activeText,
+            restartNotice,
+            serverText));
    }
 
    private void updateUI_VisibilityAndSchedule() {
