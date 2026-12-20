@@ -2027,25 +2027,19 @@ public class TourDatabase {
          }
       });
 
-      /*
-       * Run in UI thread otherwise the busyindicator fails
-       */
-      final Display display = Display.getDefault();
+      final Runnable queryRunnable = () -> {
 
-      display.syncExec(() -> BusyIndicator.showWhile(display, () -> {
+         final String sqlQuery = UI.EMPTY_STRING
+
+               + "SELECT" + NL //                     //$NON-NLS-1$
+               + " DISTINCT " + fieldname + NL //     //$NON-NLS-1$
+               + " FROM " + db + NL //                //$NON-NLS-1$
+               + " ORDER BY " + fieldname + NL //     //$NON-NLS-1$
+         ;
 
          try (Connection conn = getInstance().getConnection();
-               Statement stmt = conn.createStatement()) {
-
-            final String sqlQuery = UI.EMPTY_STRING
-
-                  + "SELECT" + NL //                     //$NON-NLS-1$
-                  + " DISTINCT " + fieldname + NL //     //$NON-NLS-1$
-                  + " FROM " + db + NL //                //$NON-NLS-1$
-                  + " ORDER BY " + fieldname + NL //     //$NON-NLS-1$
-            ;
-
-            final ResultSet result = stmt.executeQuery(sqlQuery);
+               Statement stmt = conn.createStatement();
+               ResultSet result = stmt.executeQuery(sqlQuery)) {
 
             while (result.next()) {
 
@@ -2063,20 +2057,14 @@ public class TourDatabase {
          } catch (final SQLException e) {
             UI.showSQLException(e);
          }
+      };
 
-         /*
-          * log existing values
-          */
-//                  final StringBuilder sb = new StringBuilder();
-//                  for (final String text : sortedValues) {
-//                     sb.append(text);
-//                     sb.append(UI.NEW_LINE);
-//                  }
-//                  System.out.println(UI.NEW_LINE2);
-//                  System.out.println(sqlQuery);
-//                  System.out.println(UI.NEW_LINE);
-//                  System.out.println(sb.toString());
-      }));
+      final Display display = Display.getCurrent();
+      if (display != null) {
+         BusyIndicator.showWhile(display, queryRunnable);
+      } else {
+         queryRunnable.run();
+      }
 
       return allSortedValues;
    }
@@ -2101,36 +2089,28 @@ public class TourDatabase {
          }
       });
 
-      /*
-       * Run in UI thread otherwise the busyindicator fails
-       */
-      final Display display = Display.getDefault();
+      final Runnable queryRunnable = () -> {
 
-      display.syncExec(() -> BusyIndicator.showWhile(display, () -> {
+         final StringBuilder sb = new StringBuilder();
 
-         String sql = UI.EMPTY_STRING;
+         for (int dbIndex = 0; dbIndex < allDBNames.length; dbIndex++) {
 
-         try (Connection conn = getInstance().getConnection();
-               Statement stmt = conn.createStatement()) {
+            final String dbName = allDBNames[dbIndex];
 
-            final StringBuilder sb = new StringBuilder();
-
-            for (int dbIndex = 0; dbIndex < allDBNames.length; dbIndex++) {
-
-               final String dbName = allDBNames[dbIndex];
-
-               if (dbIndex > 0) {
-                  sb.append("UNION" + NL); //$NON-NLS-1$
-               }
-
-               sb.append("SELECT " + fieldname + " FROM " + dbName + NL); //$NON-NLS-1$ //$NON-NLS-2$
+            if (dbIndex > 0) {
+               sb.append("UNION" + NL); //$NON-NLS-1$
             }
 
-            sb.append("ORDER BY " + fieldname + NL); //$NON-NLS-1$
+            sb.append("SELECT " + fieldname + " FROM " + dbName + NL); //$NON-NLS-1$ //$NON-NLS-2$
+         }
 
-            sql = sb.toString();
+         sb.append("ORDER BY " + fieldname + NL); //$NON-NLS-1$
 
-            final ResultSet result = stmt.executeQuery(sql);
+         final String sql = sb.toString();
+
+         try (Connection conn = getInstance().getConnection();
+               Statement stmt = conn.createStatement();
+               ResultSet result = stmt.executeQuery(sql)) {
 
             while (result.next()) {
 
@@ -2150,7 +2130,14 @@ public class TourDatabase {
             StatusUtil.logError(NL + sql);
             UI.showSQLException(e);
          }
-      }));
+      };
+
+      final Display display = Display.getCurrent();
+      if (display != null) {
+         BusyIndicator.showWhile(display, queryRunnable);
+      } else {
+         queryRunnable.run();
+      }
 
       return allSortedValues;
    }
@@ -2178,42 +2165,34 @@ public class TourDatabase {
          }
       });
 
-      /*
-       * Run in UI thread otherwise the busyindicator fails
-       */
-      final Display display = Display.getDefault();
+      final Runnable queryRunnable = () -> {
 
-      display.syncExec(() -> BusyIndicator.showWhile(display, () -> {
+         final StringBuilder sb = new StringBuilder();
 
-         String sql = UI.EMPTY_STRING;
+         for (int dbIndex = 0; dbIndex < allDBNames.length; dbIndex++) {
 
-         try (Connection conn = getInstance().getConnection();
-               Statement stmt = conn.createStatement()) {
+            final String dbName = allDBNames[dbIndex];
 
-            final StringBuilder sb = new StringBuilder();
-
-            for (int dbIndex = 0; dbIndex < allDBNames.length; dbIndex++) {
-
-               final String dbName = allDBNames[dbIndex];
-
-               if (dbIndex > 0) {
-                  sb.append("UNION" + NL); //$NON-NLS-1$
-               }
-
-               sb.append(UI.EMPTY_STRING
-
-                     + "SELECT " + fieldname //                                           //$NON-NLS-1$
-                     + " FROM " + dbName //                                               //$NON-NLS-1$
-
-               // % is a placeholder in SQL for 0..n characters
-                     + " WHERE " + fieldname + " NOT LIKE '" + exclude + "%'" + NL); //   //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            if (dbIndex > 0) {
+               sb.append("UNION" + NL); //$NON-NLS-1$
             }
 
-            sb.append("ORDER BY " + fieldname + NL); //$NON-NLS-1$
+            sb.append(UI.EMPTY_STRING
 
-            sql = sb.toString();
+                  + "SELECT " + fieldname //                                           //$NON-NLS-1$
+                  + " FROM " + dbName //                                               //$NON-NLS-1$
 
-            final ResultSet result = stmt.executeQuery(sql);
+            // % is a placeholder in SQL for 0..n characters
+                  + " WHERE " + fieldname + " NOT LIKE '" + exclude + "%'" + NL); //   //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+         }
+
+         sb.append("ORDER BY " + fieldname + NL); //$NON-NLS-1$
+
+         final String sql = sb.toString();
+
+         try (Connection conn = getInstance().getConnection();
+               Statement stmt = conn.createStatement();
+               ResultSet result = stmt.executeQuery(sql)) {
 
             while (result.next()) {
 
@@ -2233,10 +2212,18 @@ public class TourDatabase {
             StatusUtil.logError(NL + sql);
             UI.showSQLException(e);
          }
-      }));
+      };
+
+      final Display display = Display.getCurrent();
+      if (display != null) {
+         BusyIndicator.showWhile(display, queryRunnable);
+      } else {
+         queryRunnable.run();
+      }
 
       return allSortedValues;
    }
+
 
    public static TourDatabase getInstance() {
 

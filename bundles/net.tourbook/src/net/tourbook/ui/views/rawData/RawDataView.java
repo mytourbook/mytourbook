@@ -7049,16 +7049,33 @@ public class RawDataView extends ViewPart implements
          }
       };
 
+      boolean isInterrupted = false;
+
       try {
 
          new ProgressMonitorDialog(_display.getActiveShell()).run(true, false, saveRunnable);
 
-      } catch (final Exception e) {
+      } catch (final InterruptedException e) {
 
          TourLogManager.log_EXCEPTION_WithStacktrace(e);
-         Thread.currentThread().interrupt();
+         isInterrupted = true;
+
+      } catch (final InvocationTargetException e) {
+
+         TourLogManager.log_EXCEPTION_WithStacktrace(e);
 
       } finally {
+
+         if (isInterrupted) {
+            // Wait for already-submitted background tasks so H2 post-actions don't race them
+            while (_saveTour_CountDownLatch.getCount() > 0) {
+               try {
+                  _saveTour_CountDownLatch.await();
+               } catch (final InterruptedException e) {
+                  isInterrupted = true;
+               }
+            }
+         }
 
          // get all saved tour data
          allSavedToursConcurrent.drainTo(allSavedTours);
@@ -7071,6 +7088,10 @@ public class RawDataView extends ViewPart implements
          TourDatabase.saveTour_PostSaveActions_Concurrent_2_ForAllTours(getAllTourIds(allSavedTours));
 
          saveImportedTours_30_PostActions(allSavedTours, isNewTourType, isNewTourTags);
+
+         if (isInterrupted) {
+            Thread.currentThread().interrupt();
+         }
       }
 
       return allSavedTours;
