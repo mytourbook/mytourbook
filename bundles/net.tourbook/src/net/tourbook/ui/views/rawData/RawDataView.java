@@ -46,8 +46,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -371,12 +372,10 @@ public class RawDataView extends ViewPart implements
 // SET_FORMATTING_ON
    }
    //
-   private static boolean                      _isStopWatchingStoresThread;
-   public static volatile ReentrantLock        THREAD_WATCHER_LOCK = new ReentrantLock();
+   private static boolean               _isStopWatchingStoresThread;
+   public static volatile ReentrantLock THREAD_WATCHER_LOCK = new ReentrantLock();
    //
-   private static ThreadPoolExecutor           _saveTour_Executor;
-   private static ArrayBlockingQueue<TourData> _saveTour_Queue     = new ArrayBlockingQueue<>(Util.NUMBER_OF_PROCESSORS);
-   private static CountDownLatch               _saveTour_CountDownLatch;
+   private static ThreadPoolExecutor    _saveTour_Executor;
 
    static {
 
@@ -6984,18 +6983,14 @@ public class RawDataView extends ViewPart implements
           * Check tour type
           */
          final TourType tourType = tourData.getTourType();
-         if (tourType != null) {
-
-            if (tourType.getTypeId() == -1) {
-               isNewTourType = true;
-            }
+         if (tourType != null && tourType.getTypeId() == -1) {
+            isNewTourType = true;
          }
 
          /*
           * Check tour tags
           */
          for (final TourTag tourTag : tourData.getTourTags()) {
-
             if (tourTag.getTagId() == -1) {
                isNewTourTags = true;
                break;
@@ -7006,10 +7001,8 @@ public class RawDataView extends ViewPart implements
       /*
        * Setup concurrency
        */
-      _saveTour_CountDownLatch = new CountDownLatch(numTours);
-      _saveTour_Queue.clear();
-
       final ArrayBlockingQueue<TourData> allSavedToursConcurrent = new ArrayBlockingQueue<>(numTours);
+      final List<Future<?>> allSaveFutures = Collections.synchronizedList(new ArrayList<>(numTours));
 
       final IRunnableWithProgress saveRunnable = new IRunnableWithProgress() {
          @Override
@@ -7040,12 +7033,19 @@ public class RawDataView extends ViewPart implements
                      tourData,
                      person,
                      allSavedToursConcurrent,
+                     allSaveFutures,
                      monitor,
                      numSavedTours);
             }
 
-            // wait until all re-imports are performed
-            _saveTour_CountDownLatch.await();
+            // Wait for all submitted tasks to complete
+            for (final Future<?> future : allSaveFutures) {
+               try {
+                  future.get();
+               } catch (final ExecutionException e) {
+                  TourLogManager.log_EXCEPTION_WithStacktrace(e);
+               }
+            }
          }
       };
 
@@ -7053,24 +7053,52 @@ public class RawDataView extends ViewPart implements
 
          new ProgressMonitorDialog(_display.getActiveShell()).run(true, false, saveRunnable);
 
-      } catch (final Exception e) {
+      } catch (final InterruptedException e) {
 
          TourLogManager.log_EXCEPTION_WithStacktrace(e);
          Thread.currentThread().interrupt();
 
+      } catch (final InvocationTargetException e) {
+
+         TourLogManager.log_EXCEPTION_WithStacktrace(e);
+
       } finally {
 
-         // get all saved tour data
-         allSavedToursConcurrent.drainTo(allSavedTours);
+         // Ensure all already-submitted DB workers have finished before running post-actions
+         // so H2 queries in post-actions never race against active saveTour_Concurrent threads.
+         boolean wasInterrupted = Thread.interrupted();
+         try {
+            for (final Future<?> future : allSaveFutures) {
+               while (!future.isDone()) {
+                  try {
+                     future.get();
+                  } catch (final InterruptedException e) {
+                     wasInterrupted = true;
+                  } catch (final ExecutionException e) {
+                     TourLogManager.log_EXCEPTION_WithStacktrace(e);
+                  }
+               }
+            }
 
-         TourLogManager.subLog_DEFAULT(String.format(Messages.Log_Tour_SaveTours_End,
-               allSavedTours.size(),
-               (System.currentTimeMillis() - start) / 1000.0));
+            allSavedToursConcurrent.drainTo(allSavedTours);
 
-         // update e.g. fulltext index
-         TourDatabase.saveTour_PostSaveActions_Concurrent_2_ForAllTours(getAllTourIds(allSavedTours));
+            TourLogManager.subLog_DEFAULT(String.format(Messages.Log_Tour_SaveTours_End,
+                  allSavedTours.size(),
+                  (System.currentTimeMillis() - start) / 1000.0));
 
-         saveImportedTours_30_PostActions(allSavedTours, isNewTourType, isNewTourTags);
+            // update e.g. fulltext index
+            TourDatabase.saveTour_PostSaveActions_Concurrent_2_ForAllTours(getAllTourIds(allSavedTours));
+
+            saveImportedTours_30_PostActions(allSavedTours, isNewTourType, isNewTourTags);
+
+         } finally {
+
+            // Restore interrupt status only AFTER all H2 I/O in finally has completed
+
+            if (wasInterrupted) {
+               Thread.currentThread().interrupt();
+            }
+         }
       }
 
       return allSavedTours;
@@ -7079,6 +7107,7 @@ public class RawDataView extends ViewPart implements
    private void saveImportedTours_10_Concurrent(final TourData tourData,
                                                 final TourPerson person,
                                                 final ArrayBlockingQueue<TourData> allSavedToursConcurrent,
+                                                final List<Future<?>> allSaveFutures,
                                                 final IProgressMonitor monitor,
                                                 final AtomicInteger numSavedTours) {
 
@@ -7086,61 +7115,37 @@ public class RawDataView extends ViewPart implements
       if (tourData.isTourDeleted) {
          monitor.worked(1);
          numSavedTours.getAndIncrement();
-         _saveTour_CountDownLatch.countDown();
-
          return;
       }
 
       if (tourData.getTourPerson() != null) {
-
          /*
           * Tour is already saved, resaving cannot be done in the import view it can be done in the
           * tour editor
           */
          monitor.worked(1);
          numSavedTours.getAndIncrement();
-         _saveTour_CountDownLatch.countDown();
-
          return;
       }
 
-      try {
-
-         // put tour data into the queue AND wait when it is full
-
-         _saveTour_Queue.put(tourData);
-
-      } catch (final InterruptedException e) {
-
-         TourLogManager.log_EXCEPTION_WithStacktrace(e);
-         Thread.currentThread().interrupt();
-      }
-
-      _saveTour_Executor.submit(() -> {
+      final Future<?> future = _saveTour_Executor.submit(() -> {
 
          try {
 
-            // get last added tour
-            final TourData queueItem_TourData = _saveTour_Queue.poll();
+            saveImportedTours_20_Concurrent_OneTour(tourData, person, allSavedToursConcurrent);
 
-            if (queueItem_TourData != null) {
+         } catch (final Exception e) {
 
-               saveImportedTours_20_Concurrent_OneTour(tourData, person, allSavedToursConcurrent);
-            }
-
-//            TourLogManager.addSubLog(TourLogState.TOUR_SAVED,
-//                  String.format(TourLogManager.LOG_TOUR_SAVE_TOURS_FILE,
-//                        tourData.getTourStartTime().format(TimeTools.Formatter_DateTime_S),
-//                        tourData.getImportFilePathNameText()));
+            TourLogManager.log_EXCEPTION_WithStacktrace(e);
 
          } finally {
 
             monitor.worked(1);
             numSavedTours.getAndIncrement();
-
-            _saveTour_CountDownLatch.countDown();
          }
       });
+
+      allSaveFutures.add(future);
    }
 
    /**

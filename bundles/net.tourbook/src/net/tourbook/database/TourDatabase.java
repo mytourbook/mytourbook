@@ -2020,65 +2020,13 @@ public class TourDatabase {
     */
    public static ConcurrentSkipListSet<String> getDistinctValues(final String db, final String fieldname) {
 
-      final ConcurrentSkipListSet<String> allSortedValues = new ConcurrentSkipListSet<>((text1, text2) -> {
-         {
-            // sort without case
-            return text1.compareToIgnoreCase(text2);
-         }
-      });
+      final String sqlQuery = UI.EMPTY_STRING
+            + "SELECT" + NL //                     //$NON-NLS-1$
+            + " DISTINCT " + fieldname + NL //     //$NON-NLS-1$
+            + " FROM " + db + NL //                //$NON-NLS-1$
+            + " ORDER BY " + fieldname + NL; //    //$NON-NLS-1$
 
-      /*
-       * Run in UI thread otherwise the busyindicator fails
-       */
-      final Display display = Display.getDefault();
-
-      display.syncExec(() -> BusyIndicator.showWhile(display, () -> {
-
-         try (Connection conn = getInstance().getConnection();
-               Statement stmt = conn.createStatement()) {
-
-            final String sqlQuery = UI.EMPTY_STRING
-
-                  + "SELECT" + NL //                     //$NON-NLS-1$
-                  + " DISTINCT " + fieldname + NL //     //$NON-NLS-1$
-                  + " FROM " + db + NL //                //$NON-NLS-1$
-                  + " ORDER BY " + fieldname + NL //     //$NON-NLS-1$
-            ;
-
-            final ResultSet result = stmt.executeQuery(sqlQuery);
-
-            while (result.next()) {
-
-               String dbValue = result.getString(1);
-               if (dbValue != null) {
-
-                  dbValue = dbValue.trim();
-
-                  if (dbValue.length() > 0) {
-                     allSortedValues.add(dbValue);
-                  }
-               }
-            }
-
-         } catch (final SQLException e) {
-            UI.showSQLException(e);
-         }
-
-         /*
-          * log existing values
-          */
-//                  final StringBuilder sb = new StringBuilder();
-//                  for (final String text : sortedValues) {
-//                     sb.append(text);
-//                     sb.append(UI.NEW_LINE);
-//                  }
-//                  System.out.println(UI.NEW_LINE2);
-//                  System.out.println(sqlQuery);
-//                  System.out.println(UI.NEW_LINE);
-//                  System.out.println(sb.toString());
-      }));
-
-      return allSortedValues;
+      return getDistinctValuesZ_RunQuery(sqlQuery, false);
    }
 
    /**
@@ -2094,65 +2042,22 @@ public class TourDatabase {
    public static ConcurrentSkipListSet<String> getDistinctValues(final String fieldname,
                                                                  final String... allDBNames) {
 
-      final ConcurrentSkipListSet<String> allSortedValues = new ConcurrentSkipListSet<>((text1, text2) -> {
-         {
-            // sort without case
-            return text1.compareToIgnoreCase(text2);
+      final StringBuilder sb = new StringBuilder();
+
+      for (int dbIndex = 0; dbIndex < allDBNames.length; dbIndex++) {
+
+         final String dbName = allDBNames[dbIndex];
+
+         if (dbIndex > 0) {
+            sb.append("UNION" + NL); //$NON-NLS-1$
          }
-      });
 
-      /*
-       * Run in UI thread otherwise the busyindicator fails
-       */
-      final Display display = Display.getDefault();
+         sb.append("SELECT " + fieldname + " FROM " + dbName + NL); //$NON-NLS-1$ //$NON-NLS-2$
+      }
 
-      display.syncExec(() -> BusyIndicator.showWhile(display, () -> {
+      sb.append("ORDER BY " + fieldname + NL); //$NON-NLS-1$
 
-         String sql = UI.EMPTY_STRING;
-
-         try (Connection conn = getInstance().getConnection();
-               Statement stmt = conn.createStatement()) {
-
-            final StringBuilder sb = new StringBuilder();
-
-            for (int dbIndex = 0; dbIndex < allDBNames.length; dbIndex++) {
-
-               final String dbName = allDBNames[dbIndex];
-
-               if (dbIndex > 0) {
-                  sb.append("UNION" + NL); //$NON-NLS-1$
-               }
-
-               sb.append("SELECT " + fieldname + " FROM " + dbName + NL); //$NON-NLS-1$ //$NON-NLS-2$
-            }
-
-            sb.append("ORDER BY " + fieldname + NL); //$NON-NLS-1$
-
-            sql = sb.toString();
-
-            final ResultSet result = stmt.executeQuery(sql);
-
-            while (result.next()) {
-
-               String dbValue = result.getString(1);
-               if (dbValue != null) {
-
-                  dbValue = dbValue.trim();
-
-                  if (dbValue.length() > 0) {
-                     allSortedValues.add(dbValue);
-                  }
-               }
-            }
-
-         } catch (final SQLException e) {
-
-            StatusUtil.logError(NL + sql);
-            UI.showSQLException(e);
-         }
-      }));
-
-      return allSortedValues;
+      return getDistinctValuesZ_RunQuery(sb.toString(), true);
    }
 
    /**
@@ -2171,49 +2076,39 @@ public class TourDatabase {
                                                                             final String exclude,
                                                                             final String... allDBNames) {
 
-      final ConcurrentSkipListSet<String> allSortedValues = new ConcurrentSkipListSet<>((text1, text2) -> {
-         {
-            // sort without case
-            return text1.compareToIgnoreCase(text2);
+      final StringBuilder sb = new StringBuilder();
+
+      for (int dbIndex = 0; dbIndex < allDBNames.length; dbIndex++) {
+
+         final String dbName = allDBNames[dbIndex];
+
+         if (dbIndex > 0) {
+            sb.append("UNION" + NL); //$NON-NLS-1$
          }
-      });
 
-      /*
-       * Run in UI thread otherwise the busyindicator fails
-       */
-      final Display display = Display.getDefault();
+         sb.append(UI.EMPTY_STRING
+               + "SELECT " + fieldname //                                           //$NON-NLS-1$
+               + " FROM " + dbName //                                               //$NON-NLS-1$
+               // % is a placeholder in SQL for 0..n characters
+               + " WHERE " + fieldname + " NOT LIKE '" + exclude + "%'" + NL); //   //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+      }
 
-      display.syncExec(() -> BusyIndicator.showWhile(display, () -> {
+      sb.append("ORDER BY " + fieldname + NL); //$NON-NLS-1$
 
-         String sql = UI.EMPTY_STRING;
+      return getDistinctValuesZ_RunQuery(sb.toString(), true);
+   }
+
+   private static ConcurrentSkipListSet<String> getDistinctValuesZ_RunQuery(final String sqlQuery,
+                                                                            final boolean isLogSqlOnError) {
+
+      final ConcurrentSkipListSet<String> allSortedValues = new ConcurrentSkipListSet<>(
+            (text1, text2) -> text1.compareToIgnoreCase(text2));
+
+      final Runnable queryRunnable = () -> {
 
          try (Connection conn = getInstance().getConnection();
-               Statement stmt = conn.createStatement()) {
-
-            final StringBuilder sb = new StringBuilder();
-
-            for (int dbIndex = 0; dbIndex < allDBNames.length; dbIndex++) {
-
-               final String dbName = allDBNames[dbIndex];
-
-               if (dbIndex > 0) {
-                  sb.append("UNION" + NL); //$NON-NLS-1$
-               }
-
-               sb.append(UI.EMPTY_STRING
-
-                     + "SELECT " + fieldname //                                           //$NON-NLS-1$
-                     + " FROM " + dbName //                                               //$NON-NLS-1$
-
-               // % is a placeholder in SQL for 0..n characters
-                     + " WHERE " + fieldname + " NOT LIKE '" + exclude + "%'" + NL); //   //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-            }
-
-            sb.append("ORDER BY " + fieldname + NL); //$NON-NLS-1$
-
-            sql = sb.toString();
-
-            final ResultSet result = stmt.executeQuery(sql);
+               Statement stmt = conn.createStatement();
+               ResultSet result = stmt.executeQuery(sqlQuery)) {
 
             while (result.next()) {
 
@@ -2230,10 +2125,20 @@ public class TourDatabase {
 
          } catch (final SQLException e) {
 
-            StatusUtil.logError(NL + sql);
+            if (isLogSqlOnError) {
+               StatusUtil.logError(NL + sqlQuery);
+            }
             UI.showSQLException(e);
          }
-      }));
+      };
+
+      // Only show BusyIndicator when already on the UI thread; never hop from background -> UI
+      final Display currentDisplay = Display.getCurrent();
+      if (currentDisplay != null) {
+         BusyIndicator.showWhile(currentDisplay, queryRunnable);
+      } else {
+         queryRunnable.run();
+      }
 
       return allSortedValues;
    }
