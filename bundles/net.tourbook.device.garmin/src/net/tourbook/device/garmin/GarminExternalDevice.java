@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2005, 2021 Wolfgang Schramm and Contributors
+ * Copyright (C) 2005, 2026 Wolfgang Schramm and Contributors
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -35,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.TimeZone;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.tourbook.common.UI;
 import net.tourbook.common.util.MtMath;
@@ -257,7 +258,6 @@ public class GarminExternalDevice extends ExternalDevice {
          /**
           * If in the tracks date or altitude values is missing, these are copied from activeLog.
           *
-          * @param monitor
           * @param activeLog
           * @param tracks
           */
@@ -303,7 +303,6 @@ public class GarminExternalDevice extends ExternalDevice {
                            }
                         }
                      }
-
                   }
                }
             }
@@ -314,86 +313,104 @@ public class GarminExternalDevice extends ExternalDevice {
          public void run(final IProgressMonitor monitor) {
             _isCancelImport = false;
             final Thread currentThread = Thread.currentThread();
+            final AtomicBoolean isReadingDevice = new AtomicBoolean(true);
 
             final Hashtable<String, Comparable<?>> environment = new Hashtable<>();
             environment.put(GPSSerialDevice.PORT_NAME_KEY, portName);
             environment.put(GPSSerialDevice.PORT_SPEED_KEY, 9600);
 
             // handling of monitor.isCanceled()
-            final Thread cancelObserver = new Thread(new Runnable() {
+            final Thread cancelObserver = new Thread(() -> {
 
-//               @Override
-               @Override
-               public void run() {
-                  while (!monitor.isCanceled()) {
-                     try {
-                        Thread.sleep(100);
-                     } catch (final InterruptedException ex) {
-                        return;
-                     }
+               while (!monitor.isCanceled() && isReadingDevice.get()) {
+                  try {
+                     Thread.sleep(100);
+                  } catch (final InterruptedException ex) {
+                     return;
                   }
+               }
 
-                  _isCancelImport = true;
+               if (!monitor.isCanceled()) {
+                  return;
+               }
 
-                  // we have to be a little bit insistent because
-                  // InterruptedException is catched at GPSGarminDataProcessor.putPacket(GarminPacket, long)
-                  // and request is repeated 5 times (MAX_TRIES)
-                  while (currentThread.isAlive()) {
-                     currentThread.interrupt();
-                     try {
-                        Thread.sleep(10);
-                     } catch (final InterruptedException ex) {}
+               _isCancelImport = true;
+
+               // Repeatedly interrupt ONLY while still reading from the Garmin serial port
+               // (GPSGarminDataProcessor.putPacket retries up to MAX_TRIES = 5 on InterruptedException)
+               while (isReadingDevice.get() && currentThread.isAlive()) {
+                  currentThread.interrupt();
+                  try {
+                     Thread.sleep(10);
+                  } catch (final InterruptedException ex) {
+                     return;
                   }
                }
 
             }, "GarminCancelObserver"); //$NON-NLS-1$
+            cancelObserver.setDaemon(true);
             cancelObserver.start();
 
             try {
 
                // 1. read data from garmin device
                final FixedGPSGarminDataProcessor garminDataProcessor = new FixedGPSGarminDataProcessor();
-               final GPSSerialDevice serialDevice = new GPSSerialDevice();
-               serialDevice.init(environment);
-               garminDataProcessor.setGPSDevice(serialDevice);
-               garminDataProcessor.open();
+               final GarminProduct productInfo;
+               final List<GarminTrack> tracks;
 
-               final String monitorDevInfo;
-               final String[] gpsInfo = garminDataProcessor.getGPSInfo();
-               if (gpsInfo != null && gpsInfo.length > 0) {
-                  monitorDevInfo = Messages.Garmin_Transfer_DataFrom + gpsInfo[0];
-               } else {
-                  monitorDevInfo = Messages.Garmin_Transfer_UnknownDevice;
+               try {
+
+                  final GPSSerialDevice serialDevice = new GPSSerialDevice();
+                  serialDevice.init(environment);
+                  garminDataProcessor.setGPSDevice(serialDevice);
+                  garminDataProcessor.open();
+
+                  final String monitorDevInfo;
+                  final String[] gpsInfo = garminDataProcessor.getGPSInfo();
+                  if (gpsInfo != null && gpsInfo.length > 0) {
+                     monitorDevInfo = Messages.Garmin_Transfer_DataFrom + gpsInfo[0];
+                  } else {
+                     monitorDevInfo = Messages.Garmin_Transfer_UnknownDevice;
+                  }
+
+                  productInfo = garminDataProcessor.getGarminProductInfo(2000L);
+
+                  garminDataProcessor.addProgressListener(new ProgressListener() {
+                     private int done;
+
+                     @Override
+                     public void actionEnd(final String action_id) {}
+
+                     @Override
+                     public void actionProgress(final String action_id, final int current_value) {
+                        monitor.worked(current_value - done);
+                        done = current_value;
+                     }
+
+                     @Override
+                     public void actionStart(final String action_id, final int min_value, final int max_value) {
+                        done = 0;
+                        monitor.beginTask(monitorDevInfo, max_value);
+                     }
+                  });
+
+                  tracks = garminDataProcessor.getTracks();
+
+               } finally {
+
+                  // Stop cancelObserver from interrupting currentThread before closing port or writing files
+                  isReadingDevice.set(false);
+                  cancelObserver.interrupt();
+
+                  garminDataProcessor.close();
+
+                  // Clear any residual interrupt flag from the serial read before writing .tcx files
+                  Thread.interrupted();
                }
 
-               final GarminProduct productInfo = garminDataProcessor.getGarminProductInfo(2000L);
-
-               garminDataProcessor.addProgressListener(new ProgressListener() {
-                  private int done;
-
-//                  @Override
-                  @Override
-                  public void actionEnd(final String action_id) {}
-
-//                  @Override
-                  @Override
-                  public void actionProgress(final String action_id, final int current_value) {
-                     monitor.worked(current_value - done);
-                     done = current_value;
-                  }
-
-//                  @Override
-                  @Override
-                  public void actionStart(final String action_id, final int min_value, final int max_value) {
-                     done = 0;
-                     monitor.beginTask(monitorDevInfo, max_value);
-                  }
-
-               });
-
-               final List<GarminTrack> tracks = garminDataProcessor.getTracks();
-
-               garminDataProcessor.close();
+               if (_isCancelImport || monitor.isCanceled()) {
+                  return;
+               }
 
                // 2. merge received tracks with "ACTIVE LOG"-track
                if (tracks != null) {
@@ -417,10 +434,13 @@ public class GarminExternalDevice extends ExternalDevice {
                   // save files
                   for (final GarminTrack track : destTracks) {
 
+                     if (_isCancelImport || monitor.isCanceled()) {
+                        return;
+                     }
+
                      // compute distance if not supported by device
                      GarminTrackpointAdapter prevGta = null;
-                     for (final Iterator<GPSTrackpoint> wpIter = track.getWaypoints().iterator(); wpIter
-                           .hasNext();) {
+                     for (final Iterator<GPSTrackpoint> wpIter = track.getWaypoints().iterator(); wpIter.hasNext();) {
                         final GPSTrackpoint wp = wpIter.next();
                         if (wp instanceof GarminTrackpointAdapter) {
                            final GarminTrackpointAdapter gta = (GarminTrackpointAdapter) wp;
@@ -455,14 +475,13 @@ public class GarminExternalDevice extends ExternalDevice {
                            + track.getIdentification()
                            + ".tcx"); //$NON-NLS-1$
 
-                     final Reader reader = new InputStreamReader(this.getClass()
-                           .getResourceAsStream("/gpx-template/tcx-2.0.vm")); //$NON-NLS-1$
-                     final Writer writer = new FileWriter(receivedFile);
-
                      addValuesToContext(context, productInfo);
 
-                     Velocity.evaluate(context, writer, "MyTourbook", reader); //$NON-NLS-1$
-                     writer.close();
+                     try (final Reader reader = new InputStreamReader(this.getClass().getResourceAsStream("/gpx-template/tcx-2.0.vm")); //$NON-NLS-1$
+                           final Writer writer = new FileWriter(receivedFile)) {
+
+                        Velocity.evaluate(context, writer, "MyTourbook", reader); //$NON-NLS-1$
+                     }
 
                      _receivedFiles.add(receivedFile);
                   }
@@ -471,42 +490,32 @@ public class GarminExternalDevice extends ExternalDevice {
             } catch (final Exception ex) {
                if (!_isCancelImport) {
                   final Display display = PlatformUI.getWorkbench().getDisplay();
-                  Runnable runnable;
+                  final Runnable runnable;
 
                   // "Garmin device does not respond" -> org.dinopolis.gpstool.gpsinput.garmin.GPSGarminDataProcessor.open()
-                  if (ex instanceof GPSException && ex.getMessage().equals("Garmin device does not respond!")) { //$NON-NLS-1$
-                     runnable = new Runnable() {
-//                        @Override
-                        @Override
-                        public void run() {
-                           MessageDialog.openError(display.getActiveShell(),
-                                 Messages.Garmin_Transfer_DataTransferError,
-                                 Messages.Garmin_Transfer_NoConnection);
-                        }
-                     };
+                  if (ex instanceof GPSException && "Garmin device does not respond!".equals(ex.getMessage())) { //$NON-NLS-1$
+                     runnable = () -> MessageDialog.openError(display.getActiveShell(),
+                           Messages.Garmin_Transfer_DataTransferError,
+                           Messages.Garmin_Transfer_NoConnection);
                   } else {
-                     runnable = new Runnable() {
-//                        @Override
-                        @Override
-                        public void run() {
-                           ex.printStackTrace();
-                           ErrorDialog.openError(display.getActiveShell(),
-                                 Messages.Garmin_Transfer_DataTransferError,
-                                 Messages.Garmin_Transfer_ErrorReceivingData,
-                                 new Status(Status.ERROR,
-                                       Activator.PLUGIN_ID,
-                                       Messages.Garmin_Transfer_CommunicationError,
-                                       ex));
-                        }
+                     runnable = () -> {
+                        ex.printStackTrace();
+                        ErrorDialog.openError(display.getActiveShell(),
+                              Messages.Garmin_Transfer_DataTransferError,
+                              Messages.Garmin_Transfer_ErrorReceivingData,
+                              new Status(Status.ERROR,
+                                    Activator.PLUGIN_ID,
+                                    Messages.Garmin_Transfer_CommunicationError,
+                                    ex));
                      };
                   }
                   display.syncExec(runnable);
                }
-
             } finally {
+               isReadingDevice.set(false);
                cancelObserver.interrupt();
+               Thread.interrupted();
             }
-
          }
       };
    }

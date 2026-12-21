@@ -71,24 +71,34 @@ public abstract class HistoricalWeatherRetriever {
             final String responseMessage = response.body();
 
             final String message = statusCode == HttpURLConnection.HTTP_OK
-                  ? NLS.bind(
-                        Messages.Pref_Weather_CheckHTTPConnection_OK_Message,
-                        vendorName)
-                  : NLS.bind(
-                        Messages.Pref_Weather_CheckHTTPConnection_FAILED_Message,
+                  ? NLS.bind(Messages.Pref_Weather_CheckHTTPConnection_OK_Message, vendorName)
+                  : NLS.bind(Messages.Pref_Weather_CheckHTTPConnection_FAILED_Message,
                         new Object[] {
                               vendorUrl,
                               statusCode,
                               responseMessage });
 
-            MessageDialog.openInformation(
-                  Display.getCurrent().getActiveShell(),
+            MessageDialog.openInformation(Display.getCurrent().getActiveShell(),
                   Messages.Pref_Weather_CheckHTTPConnection_Message,
                   message);
 
-         } catch (final IOException | InterruptedException e) {
+         } catch (final IOException e) {
+
             StatusUtil.log(e);
-            Thread.currentThread().interrupt();
+
+            MessageDialog.openError(Display.getCurrent().getActiveShell(),
+                  Messages.Pref_Weather_CheckHTTPConnection_Message,
+                  NLS.bind(
+                        Messages.Pref_Weather_CheckHTTPConnection_FAILED_Message,
+                        new Object[] {
+                              vendorUrl,
+                              0,
+                              e.getMessage() }));
+
+         } catch (final InterruptedException e) {
+
+            // Runs on the SWT UI thread; do not poison the UI thread
+            StatusUtil.log(e);
          }
       });
    }

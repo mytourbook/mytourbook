@@ -194,16 +194,25 @@ class DropboxClient {
 
       DropboxTokens token = new DropboxTokens();
       try {
+
          final HttpResponse<String> response = OAuth2Utils.httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
          if (response.statusCode() == HttpURLConnection.HTTP_OK && StringUtils.hasContent(response.body())) {
-            token = new ObjectMapper().readValue(response.body(), DropboxTokens.class);
 
+            token = new ObjectMapper().readValue(response.body(), DropboxTokens.class);
             return token;
+
          } else {
+
             StatusUtil.logError(response.body());
          }
-      } catch (IOException | InterruptedException e) {
+
+      } catch (final IOException e) {
+
+         StatusUtil.log(e);
+
+      } catch (final InterruptedException e) {
+
          StatusUtil.log(e);
          Thread.currentThread().interrupt();
       }

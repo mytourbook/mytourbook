@@ -494,7 +494,7 @@ public class DialogPrintTour extends TitleAreaDialog {
 
    private void doPrint() {
 
-      // disable button's
+      // disable buttons
       getButton(IDialogConstants.OK_ID).setEnabled(false);
       getButton(IDialogConstants.CANCEL_ID).setEnabled(false);
 
@@ -504,7 +504,6 @@ public class DialogPrintTour extends TitleAreaDialog {
       printSettings.setCompleteFilePath(completeFilePath);
 
       setPaperSize(printSettings);
-
       setPaperOrientation(printSettings);
 
       printSettings.setOpenFile(_chkOpenFile.getSelection());
@@ -513,19 +512,19 @@ public class DialogPrintTour extends TitleAreaDialog {
       printSettings.setPrintDescription(_chkPrintNotes.getSelection());
 
       if (_tourDataList.size() == 1) {
+
          // print one tour
          final TourData tourData = _tourDataList.get(0);
 
          if (_printExtensionPoint instanceof PrintTourPDF) {
-            //System.out.println("tour id:"+tourData.getTourId());
-
             printTourPdf(printSettings, tourData);
          }
+
       } else {
+
          /*
           * print each tour separately
           */
-
          final String printPathName = getPrintPathName();
          _progressIndicator.beginTask(_tourDataList.size());
 
@@ -538,6 +537,10 @@ public class DialogPrintTour extends TitleAreaDialog {
 
                for (final TourData tourData : _tourDataList) {
 
+                  if (monitor.isCanceled()) {
+                     return Status.CANCEL_STATUS;
+                  }
+
                   // get file path
                   final IPath filePath = printFilePath
                         .append(net.tourbook.ui.UI.format_yyyymmdd_hhmmss(tourData))
@@ -548,6 +551,10 @@ public class DialogPrintTour extends TitleAreaDialog {
                    */
                   Display.getDefault().syncExec(() -> {
 
+                     if (_lblPrintFilePath.isDisposed() || _progressIndicator.isDisposed()) {
+                        return;
+                     }
+
                      // display printed file path
                      _lblPrintFilePath.setText(NLS.bind(
                            Messages.Dialog_Print_Lbl_PdfFilePath,
@@ -557,7 +564,6 @@ public class DialogPrintTour extends TitleAreaDialog {
                      _lblPrintFilePath.update();
 
                      _progressIndicator.worked(1);
-
                   });
 
                   if (_printExtensionPoint instanceof PrintTourPDF) {
@@ -571,14 +577,16 @@ public class DialogPrintTour extends TitleAreaDialog {
          };
 
          printJob.schedule();
-         try {
-            printJob.join();
-         } catch (final InterruptedException e) {
-            e.printStackTrace();
-            Thread.currentThread().interrupt();
+
+         final Display display = Display.getDefault();
+         while (printJob.getResult() == null) {
+            if (!display.readAndDispatch()) {
+               display.sleep();
+            }
          }
       }
    }
+
 
    private void enableFields() {
       _comboFile.setEnabled(true);

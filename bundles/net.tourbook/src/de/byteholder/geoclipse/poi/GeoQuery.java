@@ -27,6 +27,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -105,12 +106,13 @@ class GeoQuery implements Runnable {
    public void run() {
 
       List<PointOfInterest> allOldPOIs = List.copyOf(_allPOIs);
+      boolean isPropertyFired = false;
 
       try {
 
          _allPOIs.clear();
 
-         final String searchURI = SEARCH_URL + URLEncoder.encode(_query, "utf8"); //$NON-NLS-1$
+         final String searchURI = SEARCH_URL + URLEncoder.encode(_query, StandardCharsets.UTF_8);
 
          final SAXParser saxParser = XmlUtils.initializeParser();
          final GeoQuerySAXHandler saxHandler = new GeoQuerySAXHandler(_allPOIs);
@@ -125,7 +127,6 @@ class GeoQuery implements Runnable {
          final HttpResponse<String> response = _httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
          if (response.statusCode() == HttpURLConnection.HTTP_OK
-
                && StringUtils.hasContent(response.body())) {
 
             final String xmlString = response.body();
@@ -136,24 +137,34 @@ class GeoQuery implements Runnable {
             // Otherwise, empty values for both old and new values will not and as
             // a consequence, will leave the POIView waiting for a response forever.
             if (allOldPOIs.isEmpty() && _allPOIs.isEmpty()) {
-
                allOldPOIs = null;
             }
 
             _propertyChangeSupport.firePropertyChange("_searchResult", allOldPOIs, _allPOIs); //$NON-NLS-1$
-
-            return;
+            isPropertyFired = true;
 
          } else {
 
             StatusUtil.logError(response.body());
          }
 
-      } catch (IOException | InterruptedException | SAXException e) {
+      } catch (final IOException | SAXException e) {
 
          StatusUtil.log(e);
 
+      } catch (final InterruptedException e) {
+
+         StatusUtil.log(e);
          Thread.currentThread().interrupt();
+
+      } finally {
+
+         if (!isPropertyFired) {
+            _propertyChangeSupport.firePropertyChange(
+                  "_searchResult", //$NON-NLS-1$
+                  allOldPOIs.isEmpty() ? null : allOldPOIs,
+                  _allPOIs);
+         }
       }
    }
 }

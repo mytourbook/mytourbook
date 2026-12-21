@@ -955,7 +955,7 @@ public class DialogExportTour extends TitleAreaDialog {
          _exportState_GPX_IsExportMarkers                   = _chkGPX_Markers.getSelection();
          _exportState_GPX_IsExportSurfingWaves              = _chkGPX_SurfingWaves.getSelection();
          _exportState_GPX_IsExportWithBarometer             = _chkGPX_WithBarometer.getSelection();
-         
+
          exportState_GPX_IsExportTrackpointsWithSameTime    = _chkGPX_TrackpointsWithSameTime.getSelection();
 
       } else if (_isSetup_TCX) {
@@ -1219,18 +1219,24 @@ public class DialogExportTour extends TitleAreaDialog {
                   doExport_05_Runnable(monitor, exportPathName);
 
                } catch (final IOException e) {
-                  StatusUtil.log(e);
+                  throw new InvocationTargetException(e);
                }
             }
          };
 
          new ProgressMonitorDialog(Display.getCurrent().getActiveShell()).run(true, true, exportRunnable);
 
-      } catch (final InvocationTargetException | InterruptedException e) {
-         StatusUtil.showStatus(e);
-         Thread.currentThread().interrupt();
+      } catch (final InvocationTargetException e) {
+
+         final Throwable cause = e.getCause();
+         StatusUtil.showStatus(cause != null ? cause : e);
+
+      } catch (final InterruptedException e) {
+
+         // User canceled the export
       }
    }
+
 
    private String getActivityType() {
       return _comboTcxActivityTypes.getText().trim();

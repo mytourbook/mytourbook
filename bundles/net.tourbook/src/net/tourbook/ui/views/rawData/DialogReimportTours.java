@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2020, 2025 Frédéric Bard
+ * Copyright (C) 2020, 2026 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -21,13 +21,13 @@ import java.lang.reflect.InvocationTargetException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import net.tourbook.Messages;
 import net.tourbook.application.TourbookPlugin;
@@ -116,10 +116,6 @@ class DialogReimportTours extends TitleAreaDialog {
 
    private static ThreadPoolExecutor       _reimport_Executor;
    private static CountDownLatch           _reimport_CountDownLatch;
-   private static ArrayBlockingQueue<Long> _reimport_Queue = new ArrayBlockingQueue<>(
-         RawDataManager.isSingleThreadTourImport()
-               ? 1
-               : Util.NUMBER_OF_PROCESSORS);
 
    static {
 
@@ -810,7 +806,6 @@ class DialogReimportTours extends TitleAreaDialog {
        * Setup concurrency
        */
       _reimport_CountDownLatch = new CountDownLatch(numAllTourIDs);
-      _reimport_Queue.clear();
 
       final ReImportStatus reImportStatus = new ReImportStatus();
       final ConcurrentSkipListSet<Long> allReimportedTourIds = new ConcurrentSkipListSet<>();
@@ -822,44 +817,28 @@ class DialogReimportTours extends TitleAreaDialog {
 
             monitor.beginTask(Messages.Import_Data_Dialog_Reimport_Task, numAllTourIDs);
 
-            final long startTime = System.currentTimeMillis();
-            long lastUpdateTime = startTime;
-
+            final AtomicLong lastUpdateTime = new AtomicLong(System.currentTimeMillis());
             final AtomicInteger numWorkedTours = new AtomicInteger();
-            int numLastWorked = 0;
+            final AtomicInteger numLastWorked = new AtomicInteger();
 
             // loop: all selected tours in the viewer
-            for (final long tourId : allTourIDs) {
+            for (int tourIndex = 0; tourIndex < numAllTourIDs; tourIndex++) {
 
                if (monitor.isCanceled() || reImportStatus.isCanceled_WholeReimport.get()) {
 
                   /*
-                   * Count down all, that the re-import task can finish but process re-imported
-                   * tours
+                   * Count down only the unsubmitted remaining tours so await() still waits
+                   * for already-running worker threads to finish cleanly
                    */
-                  long numCounts = _reimport_CountDownLatch.getCount();
-                  while (numCounts-- > 0) {
+                  int numUnsubmitted = numAllTourIDs - tourIndex;
+                  while (numUnsubmitted-- > 0) {
                      _reimport_CountDownLatch.countDown();
                   }
 
                   break;
                }
 
-               final long currentTime = System.currentTimeMillis();
-               final long timeDiff = currentTime - lastUpdateTime;
-
-               // reduce logging
-               if (timeDiff > 1000) {
-
-                  lastUpdateTime = currentTime;
-
-                  final int numWorked = numWorkedTours.get();
-
-                  // "{0} / {1} - {2} % - {3} Δ"
-                  UI.showWorkedInProgressMonitor(monitor, numWorked, numAllTourIDs, numLastWorked);
-
-                  numLastWorked = numWorked;
-               }
+               final long tourId = allTourIDs.get(tourIndex);
 
                doReimport_60_RunConcurrent(
                      tourId,
@@ -867,48 +846,80 @@ class DialogReimportTours extends TitleAreaDialog {
                      allReimportedTourIds,
                      monitor,
                      numWorkedTours,
+                     numLastWorked,
+                     lastUpdateTime,
+                     numAllTourIDs,
                      reImportStatus,
                      importState_Process);
             }
 
-            // wait until all re-imports are performed
+            // wait until all submitted re-imports are performed
             _reimport_CountDownLatch.await();
          }
       };
 
+      boolean isInterrupted = false;
+
       try {
 
-         new ProgressMonitorDialog(Display.getDefault().getActiveShell()).run(true, true, reImportRunnable);
+         try {
 
-      } catch (final Exception e) {
+            new ProgressMonitorDialog(Display.getDefault().getActiveShell()).run(true, true, reImportRunnable);
 
-         TourLogManager.log_EXCEPTION_WithStacktrace(e);
-         Thread.currentThread().interrupt();
+         } catch (final InvocationTargetException e) {
+
+            final Throwable cause = e.getCause();
+            StatusUtil.showStatus(cause != null ? cause : e);
+
+         } catch (final InterruptedException e) {
+
+            // User canceled the dialog
+            isInterrupted = true;
+
+         } finally {
+
+            // Ensure any already-running worker threads finish before post-actions run
+            while (_reimport_CountDownLatch.getCount() > 0) {
+               try {
+                  _reimport_CountDownLatch.await();
+               } catch (final InterruptedException e) {
+                  isInterrupted = true;
+               }
+            }
+
+            if (!allReimportedTourIds.isEmpty()) {
+
+               // do post save actions for all re-imported tours, similar to
+               // net.tourbook.database.TourDatabase.saveTour_PostSaveActions(TourData)
+
+               TourDatabase.saveTour_PostSaveActions_Concurrent_2_ForAllTours(
+                     allReimportedTourIds
+                           .stream()
+                           .toList());
+            }
+         }
+
+         if (reImportStatus.isAnyTourReImported.get()) {
+
+            rawDataManager.updateTourData_InImportView_FromDb(null);
+
+            // reselect tours, run in UI thread
+            Display.getDefault().asyncExec(() -> _tourViewer.reloadViewer());
+         }
+
+         TourLogManager.log_DEFAULT(String.format(
+               Messages.Log_Reimport_PreviousFiles_End,
+               (System.currentTimeMillis() - start) / 1000.0));
+
+         doReimport_70_FireModifyEvents();
 
       } finally {
 
-         // do post save actions for all re-imported tours, similar to
-         // net.tourbook.database.TourDatabase.saveTour_PostSaveActions(TourData)
-
-         TourDatabase.saveTour_PostSaveActions_Concurrent_2_ForAllTours(
-               allReimportedTourIds
-                     .stream()
-                     .toList());
+         // Restore interrupt flag ONLY after all DB queries and UI events have completed
+         if (isInterrupted) {
+            Thread.currentThread().interrupt();
+         }
       }
-
-      if (reImportStatus.isAnyTourReImported.get()) {
-
-         rawDataManager.updateTourData_InImportView_FromDb(null);
-
-         // reselect tours, run in UI thread
-         Display.getDefault().asyncExec(() -> _tourViewer.reloadViewer());
-      }
-
-      TourLogManager.log_DEFAULT(String.format(
-            Messages.Log_Reimport_PreviousFiles_End,
-            (System.currentTimeMillis() - start) / 1000.0));
-
-      doReimport_70_FireModifyEvents();
    }
 
    private void doReimport_60_RunConcurrent(final long tourId,
@@ -916,31 +927,25 @@ class DialogReimportTours extends TitleAreaDialog {
                                             final ConcurrentSkipListSet<Long> allReimportedTourIds,
                                             final IProgressMonitor monitor,
                                             final AtomicInteger numWorked,
+                                            final AtomicInteger numLastWorked,
+                                            final AtomicLong lastUpdateTime,
+                                            final int numAllTourIDs,
                                             final ReImportStatus reImportStatus,
                                             final ImportState_Process importState_Process) {
 
+      boolean isSubmitted = false;
+
       try {
 
-         // put tour ID (queue item) into the queue AND wait when it is full
+         _reimport_Executor.submit(() -> {
 
-         _reimport_Queue.put(tourId);
+            try {
 
-      } catch (final InterruptedException e) {
+               if (monitor.isCanceled() || reImportStatus.isCanceled_WholeReimport.get()) {
+                  return;
+               }
 
-         StatusUtil.log(e);
-         Thread.currentThread().interrupt();
-      }
-
-      _reimport_Executor.submit(() -> {
-
-         try {
-
-            // get last added item
-            final Long queueItem_TourId = _reimport_Queue.poll();
-
-            if (queueItem_TourId != null) {
-
-               final TourData oldTourData = TourManager.getTour(queueItem_TourId);
+               final TourData oldTourData = TourManager.getTour(tourId);
 
                if (oldTourData != null) {
 
@@ -958,17 +963,52 @@ class DialogReimportTours extends TitleAreaDialog {
                      allReimportedTourIds.add(oldTourData.getTourId());
                   }
                }
+
+            } catch (final Exception e) {
+
+               TourLogManager.log_EXCEPTION_WithStacktrace(e);
+
+            } finally {
+
+               doReimport_65_UpdateMonitor(monitor, numWorked, numLastWorked, lastUpdateTime, numAllTourIDs);
             }
+         });
 
-         } finally {
+         isSubmitted = true;
 
-            monitor.worked(1);
-            numWorked.incrementAndGet();
+      } finally {
 
-            _reimport_CountDownLatch.countDown();
+         if (!isSubmitted) {
+            doReimport_65_UpdateMonitor(monitor, numWorked, numLastWorked, lastUpdateTime, numAllTourIDs);
          }
-      });
+      }
    }
+
+   private void doReimport_65_UpdateMonitor(final IProgressMonitor monitor,
+                                            final AtomicInteger numWorked,
+                                            final AtomicInteger numLastWorked,
+                                            final AtomicLong lastUpdateTime,
+                                            final int numAllTourIDs) {
+
+      final int workedCount = numWorked.incrementAndGet();
+
+      monitor.worked(1);
+
+      final long currentTime = System.currentTimeMillis();
+      final long previousTime = lastUpdateTime.get();
+      long timeDiff = currentTime - previousTime;
+
+      if (timeDiff > 1000 && lastUpdateTime.compareAndSet(previousTime, currentTime)) {
+
+         final int lastWorked = numLastWorked.getAndSet(workedCount);
+
+         // "{0} / {1} - {2} % - {3} Δ"
+         UI.showWorkedInProgressMonitor(monitor, workedCount, numAllTourIDs, lastWorked);
+      }
+
+      _reimport_CountDownLatch.countDown();
+   }
+
 
    private void doReimport_70_FireModifyEvents() {
 

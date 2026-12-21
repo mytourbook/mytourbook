@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2005, 2023 Wolfgang Schramm and Contributors
+ * Copyright (C) 2005, 2026 Wolfgang Schramm and Contributors
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -92,20 +92,29 @@ public class DialogAdjustTemperature_Wizard extends Wizard {
 
       TourLogManager.showLogView(AutoOpenEvent.TOUR_ADJUSTMENTS);
 
+      boolean isFinished = false;
+
       try {
 
          getContainer().run(true, true, performFinish_getRunnable());
 
-      } catch (InvocationTargetException | InterruptedException e) {
-         StatusUtil.log(e);
-         Thread.currentThread().interrupt();
+         isFinished = true;
+
+      } catch (final InvocationTargetException e) {
+
+         final Throwable cause = e.getCause();
+         StatusUtil.showStatus(cause != null ? cause : e);
+
+      } catch (final InterruptedException e) {
+
+         // User canceled the operation; keep the wizard open without showing an error dialog
       }
 
       TourLogManager.log_DEFAULT(String.format(
             TourManager.LOG_TEMP_ADJUST_002_END,
             (System.currentTimeMillis() - start) / 1000.0));
 
-      return true;
+      return isFinished;
    }
 
    private IRunnableWithProgress performFinish_getRunnable() {
@@ -140,70 +149,73 @@ public class DialogAdjustTemperature_Wizard extends Wizard {
             int workedTours = 0;
             final ArrayList<TourData> savedTours = new ArrayList<>();
 
-            for (final TourData tourData : _selectedTours) {
+            try {
 
-               if (monitor.isCanceled()) {
-                  break;
-               }
+               for (final TourData tourData : _selectedTours) {
 
-               monitor.worked(1);
+                  if (monitor.isCanceled()) {
+                     throw new InterruptedException();
+                  }
 
-               monitor.subTask(NLS.bind(
-                     Messages.Dialog_AdjustTemperature_Label_Progress_SubTask,
-                     ++workedTours,
-                     _selectedTours.size()));
+                  monitor.worked(1);
 
-               final float oldTourAvgTemperature = tourData.getWeather_Temperature_Average_Device();
+                  monitor.subTask(NLS.bind(
+                        Messages.Dialog_AdjustTemperature_Label_Progress_SubTask,
+                        ++workedTours,
+                        _selectedTours.size()));
 
-               // skip tours which avg temperature is above the minimum avg temperature
-               if (oldTourAvgTemperature > avgTemperature) {
+                  final float oldTourAvgTemperature = tourData.getWeather_Temperature_Average_Device();
 
-                  TourLogManager.subLog_INFO(String.format(
-                        TourManager.LOG_TEMP_ADJUST_006_IS_ABOVE_TEMPERATURE,
-                        TourManager.getTourDateTimeShort(tourData),
-                        oldTourAvgTemperature,
-                        avgTemperature));
+                  // skip tours which avg temperature is above the minimum avg temperature
+                  if (oldTourAvgTemperature > avgTemperature) {
 
-                  continue;
-               }
+                     TourLogManager.subLog_INFO(String.format(
+                           TourManager.LOG_TEMP_ADJUST_006_IS_ABOVE_TEMPERATURE,
+                           TourManager.getTourDateTimeShort(tourData),
+                           oldTourAvgTemperature,
+                           avgTemperature));
 
-               if (TourManager.adjustTemperature(tourData, durationTime)) {
+                     continue;
+                  }
 
-                  // tour is modified, save it
+                  if (TourManager.adjustTemperature(tourData, durationTime)) {
 
-                  final TourData savedTourData = TourManager.saveModifiedTour(tourData, false);
+                     // tour is modified, save it
+                     final TourData savedTourData = TourManager.saveModifiedTour(tourData, false);
 
-                  if (savedTourData != null) {
-                     savedTours.add(savedTourData);
+                     if (savedTourData != null) {
+                        savedTours.add(savedTourData);
+                     }
                   }
                }
 
-            }
+            } finally {
 
-            // update the UI
-            if (savedTours.size() > 0) {
+               // update the UI even if partially canceled after saving some tours
+               if (savedTours.size() > 0) {
 
-               Display.getDefault().asyncExec(() -> {
+                  Display.getDefault().asyncExec(() -> {
 
-                  Util.clearSelection();
+                     Util.clearSelection();
 
-                  /*
-                   * Ensure the tour data editor contains the correct tour data
-                   */
-                  TourData tourDataInEditor = null;
+                     /*
+                      * Ensure the tour data editor contains the correct tour data
+                      */
+                     TourData tourDataInEditor = null;
 
-                  final TourDataEditorView tourDataEditor = TourManager.getTourDataEditor();
-                  if (tourDataEditor != null) {
-                     tourDataInEditor = tourDataEditor.getTourData();
-                  }
+                     final TourDataEditorView tourDataEditor = TourManager.getTourDataEditor();
+                     if (tourDataEditor != null) {
+                        tourDataInEditor = tourDataEditor.getTourData();
+                     }
 
-                  final TourEvent tourEvent = new TourEvent(savedTours);
-                  tourEvent.tourDataEditorSavedTour = tourDataInEditor;
-                  TourManager.fireEvent(TourEventId.TOUR_CHANGED, tourEvent);
+                     final TourEvent tourEvent = new TourEvent(savedTours);
+                     tourEvent.tourDataEditorSavedTour = tourDataInEditor;
+                     TourManager.fireEvent(TourEventId.TOUR_CHANGED, tourEvent);
 
-                  // do a reselection of the selected tours to fire the multi tour data selection
-                  _tourProvider.toursAreModified(savedTours);
-               });
+                     // do a reselection of the selected tours to fire the multi tour data selection
+                     _tourProvider.toursAreModified(savedTours);
+                  });
+               }
             }
          }
       };

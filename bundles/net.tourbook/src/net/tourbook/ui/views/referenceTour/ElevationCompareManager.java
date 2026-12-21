@@ -22,11 +22,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import net.tourbook.Messages;
 import net.tourbook.application.PerspectiveFactoryCompareTours;
@@ -80,9 +81,8 @@ public class ElevationCompareManager {
    private final static ArrayList<TVIElevationCompareResult_ComparedTour> _allComparedTourItems = new ArrayList<>();
 
    //
-   private static ThreadPoolExecutor       _compareTour_Executor;
-   private static ArrayBlockingQueue<Long> _compareTour_Queue = new ArrayBlockingQueue<>(Util.NUMBER_OF_PROCESSORS);
-   private static CountDownLatch           _countDownLatch;
+   private static ThreadPoolExecutor _compareTour_Executor;
+   private static CountDownLatch     _countDownLatch;
 
    static {
 
@@ -125,7 +125,6 @@ public class ElevationCompareManager {
       _allRefTourItems_FromLastCompare = selectedRefTourItems;
 
       _countDownLatch = new CountDownLatch(numComparedTours);
-      _compareTour_Queue.clear();
 
       try {
 
@@ -134,10 +133,11 @@ public class ElevationCompareManager {
             @Override
             public void run(final IProgressMonitor monitor) throws InvocationTargetException, InterruptedException {
 
-               final long startTime = System.currentTimeMillis();
-               long lastUpdateTime = startTime;
+               final AtomicLong lastUpdateTime = new AtomicLong(System.currentTimeMillis());
+               final AtomicInteger numWorkedTours = new AtomicInteger();
+               final AtomicInteger numLastWorked = new AtomicInteger();
 
-               monitor.beginTask(String.format(Messages.Elevation_Compare_Monitor_Task), numComparedTours);
+               monitor.beginTask(Messages.Elevation_Compare_Monitor_Task, numComparedTours);
 
                _allComparedTourItems.clear();
 
@@ -147,149 +147,185 @@ public class ElevationCompareManager {
                   allRefTourData.add(TourManager.getInstance().getTourData(refTourItem.tourId));
                }
 
-               int tourCounter = 1;
-               int lastUpdateNumItems = 1;
-               int sumComparedTours = 0;
-
                // loop: all compared tours
-               for (final Object comparedItem : allComparedItems) {
+               for (int itemIndex = 0; itemIndex < numComparedTours; itemIndex++) {
 
-                  final long currentTime = System.currentTimeMillis();
-                  final long timeDiff = currentTime - lastUpdateTime;
+                  if (monitor.isCanceled()) {
 
-                  Long tourId;
+                     // Count down only unsubmitted items so await() still waits for active workers
+                     int numUnsubmitted = numComparedTours - itemIndex;
+                     while (numUnsubmitted-- > 0) {
+                        _countDownLatch.countDown();
+                     }
 
-                  if (comparedItem instanceof TVIWizardCompareTour) {
+                     break;
+                  }
 
-                     tourId = ((TVIWizardCompareTour) comparedItem).tourId;
+                  final Object comparedItem = allComparedItems[itemIndex];
+                  final Long tourId;
 
-                  } else if (comparedItem instanceof Long) {
+                  if (comparedItem instanceof final TVIWizardCompareTour wizardTour) {
 
-                     tourId = (Long) comparedItem;
+                     tourId = wizardTour.tourId;
+
+                  } else if (comparedItem instanceof final Long id) {
+
+                     tourId = id;
 
                   } else {
 
                      // ignore checked year/month
-
-                     _countDownLatch.countDown();
-
+                     compareTours_15_UpdateMonitor(monitor, numWorkedTours, numLastWorked, lastUpdateTime, numComparedTours);
                      continue;
                   }
 
-                  // reduce logging
-                  if (timeDiff > 200
-
-                        // update UI for the last tour otherwise it looks like that not all data are converted
-                        || tourCounter == numComparedTours) {
-
-                     lastUpdateTime = currentTime;
-
-                     final long numTourDiff = tourCounter - lastUpdateNumItems;
-                     lastUpdateNumItems = tourCounter;
-                     sumComparedTours += numTourDiff;
-
-                     final String percentValue = String.format(NUMBER_FORMAT_1F, (float) tourCounter / numComparedTours * 100.0);
-
-                     // Compared tours {0} of {1} - {2} % - {3} Δ
-                     monitor.subTask(NLS.bind(Messages.Elevation_Compare_Monitor_SubTask,
-                           new Object[] {
-                                 sumComparedTours,
-                                 numComparedTours,
-                                 percentValue,
-                                 numTourDiff,
-                           }));
-                  }
-
-                  tourCounter++;
-
-                  if (monitor.isCanceled()) {
-
-                     // count down all, that the compare task can finish and display the compare result
-
-                     long numCounts = _countDownLatch.getCount();
-                     while (numCounts-- > 0) {
-                        _countDownLatch.countDown();
-                     }
-
-                     return;
-                  }
-
-                  compareTours_Concurrent(tourId, allRefTourData, monitor);
+                  compareTours_10_Concurrent(
+                        tourId,
+                        allRefTourData,
+                        monitor,
+                        numWorkedTours,
+                        numLastWorked,
+                        lastUpdateTime,
+                        numComparedTours);
                }
+
+               // Wait inside the progress dialog thread (never on the SWT UI thread)
+               _countDownLatch.await();
             }
          };
 
          new ProgressMonitorDialog(Display.getDefault().getActiveShell()).run(true, true, runnable);
 
-         // wait until all comparisons are performed
-         _countDownLatch.await();
-
          showCompareResults();
 
-      } catch (final InvocationTargetException | InterruptedException e) {
+      } catch (final InvocationTargetException e) {
 
-         StatusUtil.showStatus(e);
-         Thread.currentThread().interrupt();
-      }
-   }
-
-   private static void compareTours_Concurrent(final Long tourId,
-                                               final ArrayList<TourData> allRefTourData,
-                                               final IProgressMonitor monitor) {
-
-      try {
-
-         // put tour ID (queue item) into the queue AND wait when it is full
-
-         _compareTour_Queue.put(tourId);
+         final Throwable cause = e.getCause();
+         StatusUtil.showStatus(cause != null ? cause : e);
 
       } catch (final InterruptedException e) {
 
-         StatusUtil.log(e);
-         Thread.currentThread().interrupt();
-      }
-
-      _compareTour_Executor.submit(() -> {
-
-         // get last added item
-         final Long queueItem_TourId = _compareTour_Queue.poll();
-
-         if (queueItem_TourId != null) {
-
-            // load compared tour from the database
-            final TourData compareTourData = TourManager.getInstance().getTourData(queueItem_TourId);
-
-            if (compareTourData != null
-                  && compareTourData.timeSerie != null
-                  && compareTourData.timeSerie.length > 0) {
-
-               // loop: all reference tours
-               for (int refTourIndex = 0; refTourIndex < _allRefTourItems_FromLastCompare.size(); refTourIndex++) {
-
-                  final RefTourItem refTourItem = _allRefTourItems_FromLastCompare.get(refTourIndex);
-
-                  // compare the tour
-                  final TVIElevationCompareResult_ComparedTour compareResult = compareTours_OneTour(
-                        refTourItem,
-                        allRefTourData.get(refTourIndex),
-                        compareTourData);
-
-                  // ignore tours which could not be compared
-                  if (compareResult.computedStartIndex != -1) {
-
-                     compareResult.refTour = refTourItem;
-                     compareResult.setComparedTourData(compareTourData);
-
-                     _allComparedTourItems.add(compareResult);
-                  }
-               }
+         // User canceled the comparison; still show any results collected before cancellation
+         while (_countDownLatch.getCount() > 0) {
+            try {
+               _countDownLatch.await();
+            } catch (final InterruptedException ignored) {
+               // Flag is cleared so next await() blocks until active workers finish
             }
          }
 
-         monitor.worked(1);
+         showCompareResults();
+      }
+   }
 
-         _countDownLatch.countDown();
-      });
+   private static void compareTours_10_Concurrent(final Long tourId,
+                                                  final ArrayList<TourData> allRefTourData,
+                                                  final IProgressMonitor monitor,
+                                                  final AtomicInteger numWorkedTours,
+                                                  final AtomicInteger numLastWorked,
+                                                  final AtomicLong lastUpdateTime,
+                                                  final int numComparedTours) {
+
+      boolean isSubmitted = false;
+
+      try {
+
+         _compareTour_Executor.submit(() -> {
+
+            try {
+
+               if (monitor.isCanceled()) {
+                  return;
+               }
+
+               // load compared tour from the database
+               final TourData compareTourData = TourManager.getInstance().getTourData(tourId);
+
+               if (compareTourData != null
+                     && compareTourData.timeSerie != null
+                     && compareTourData.timeSerie.length > 0) {
+
+                  // loop: all reference tours
+                  for (int refTourIndex = 0; refTourIndex < _allRefTourItems_FromLastCompare.size(); refTourIndex++) {
+
+                     if (monitor.isCanceled()) {
+                        return;
+                     }
+
+                     final RefTourItem refTourItem = _allRefTourItems_FromLastCompare.get(refTourIndex);
+
+                     // compare the tour
+                     final TVIElevationCompareResult_ComparedTour compareResult = compareTours_OneTour(
+                           refTourItem,
+                           allRefTourData.get(refTourIndex),
+                           compareTourData);
+
+                     // ignore tours which could not be compared
+                     if (compareResult.computedStartIndex != -1) {
+
+                        compareResult.refTour = refTourItem;
+                        compareResult.setComparedTourData(compareTourData);
+
+                        _allComparedTourItems.add(compareResult);
+                     }
+                  }
+               }
+
+            } catch (final Exception e) {
+
+               StatusUtil.log(e);
+
+            } finally {
+
+               compareTours_15_UpdateMonitor(monitor, numWorkedTours, numLastWorked, lastUpdateTime, numComparedTours);
+            }
+         });
+
+         isSubmitted = true;
+
+      } finally {
+
+         if (!isSubmitted) {
+            compareTours_15_UpdateMonitor(monitor, numWorkedTours, numLastWorked, lastUpdateTime, numComparedTours);
+         }
+      }
+   }
+
+   private static void compareTours_15_UpdateMonitor(final IProgressMonitor monitor,
+                                                     final AtomicInteger numWorkedTours,
+                                                     final AtomicInteger numLastWorked,
+                                                     final AtomicLong lastUpdateTime,
+                                                     final int numComparedTours) {
+
+      final int tourCounter = numWorkedTours.incrementAndGet();
+
+      monitor.worked(1);
+
+      final long currentTime = System.currentTimeMillis();
+      final long previousTime = lastUpdateTime.get();
+      final long timeDiff = currentTime - previousTime;
+
+      if (timeDiff > 200 || tourCounter == numComparedTours) {
+
+         if (lastUpdateTime.compareAndSet(previousTime, currentTime)) {
+
+            final int lastWorked = numLastWorked.getAndSet(tourCounter);
+            final int numTourDiff = tourCounter - lastWorked;
+
+            final String percentValue = String.format(NUMBER_FORMAT_1F, (float) tourCounter / numComparedTours * 100.0);
+
+            // Compared tours {0} of {1} - {2} % - {3} Δ
+            monitor.subTask(NLS.bind(Messages.Elevation_Compare_Monitor_SubTask,
+                  new Object[] {
+                        tourCounter,
+                        numComparedTours,
+                        percentValue,
+                        numTourDiff,
+                  }));
+         }
+      }
+
+      _countDownLatch.countDown();
    }
 
    /**
@@ -298,6 +334,7 @@ public class ElevationCompareManager {
     * @param compareTourData
     *           Tour data of the tour which will be compared
     * @param compareTourData2
+    *
     * @return returns the start index for the ref tour in the compare tour
     */
    private static TVIElevationCompareResult_ComparedTour compareTours_OneTour(final RefTourItem refTour_Item,
@@ -502,6 +539,7 @@ public class ElevationCompareManager {
 
    /**
     * @param refId
+    *
     * @return Returns a {@link TVIRefTour_RefTourItem} for the refId or <code>null</code> when not
     *         available
     */
@@ -529,6 +567,7 @@ public class ElevationCompareManager {
 
    /**
     * @param modifiedTours
+    *
     * @return Returns an expression to select tour id's in the WHERE clause
     */
    private static String createRefId_IN(final ArrayList<Long> allSelectedRefTourIds) {
@@ -558,6 +597,7 @@ public class ElevationCompareManager {
     * Create {@link RefTourItem}'s for all provided ref tour id's
     *
     * @param allRefTourIds
+    *
     * @return
     */
    static ArrayList<RefTourItem> createRefTourItems(final ArrayList<Long> allRefTourIds) {
@@ -636,6 +676,7 @@ public class ElevationCompareManager {
    /**
     * @param refId
     *           Reference Id
+    *
     * @return Returns all compared tours for the reference tour with the <code>refId</code> which
     *         are saved in the database
     */
@@ -695,6 +736,7 @@ public class ElevationCompareManager {
     * @param isNextTour
     *           When <code>true</code> then navigate to the next tour, when <code>false</code>
     *           then navigate to the previous tour.
+    *
     * @return Returns the navigated tour or <code>null</code> when there is no next/previous tour.
     */
    static Object navigateTour(final boolean isNextTour) {
