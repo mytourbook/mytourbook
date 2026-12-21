@@ -52,6 +52,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
 import net.tourbook.Images;
@@ -371,12 +372,11 @@ public class RawDataView extends ViewPart implements
 // SET_FORMATTING_ON
    }
    //
-   private static boolean                      _isStopWatchingStoresThread;
-   public static volatile ReentrantLock        THREAD_WATCHER_LOCK = new ReentrantLock();
+   private static boolean               _isStopWatchingStoresThread;
+   public static volatile ReentrantLock THREAD_WATCHER_LOCK = new ReentrantLock();
    //
-   private static ThreadPoolExecutor           _saveTour_Executor;
-   private static ArrayBlockingQueue<TourData> _saveTour_Queue     = new ArrayBlockingQueue<>(Util.NUMBER_OF_PROCESSORS);
-   private static CountDownLatch               _saveTour_CountDownLatch;
+   private static ThreadPoolExecutor    _saveTour_Executor;
+   private static CountDownLatch        _saveTour_CountDownLatch;
 
    static {
 
@@ -7007,7 +7007,6 @@ public class RawDataView extends ViewPart implements
        * Setup concurrency
        */
       _saveTour_CountDownLatch = new CountDownLatch(numTours);
-      _saveTour_Queue.clear();
 
       final ArrayBlockingQueue<TourData> allSavedToursConcurrent = new ArrayBlockingQueue<>(numTours);
 
@@ -7016,32 +7015,22 @@ public class RawDataView extends ViewPart implements
          public void run(final IProgressMonitor monitor) throws InvocationTargetException, InterruptedException {
 
             final AtomicInteger numSavedTours = new AtomicInteger();
-
-            final long startTime = System.currentTimeMillis();
-            long lastUpdateTime = startTime;
+            final AtomicLong lastUpdateTime = new AtomicLong(System.currentTimeMillis());
 
             monitor.beginTask(Messages.Tour_Data_SaveTour_Monitor, numTours);
+            monitor.subTask(NLS.bind(Messages.Tour_Data_SaveTour_MonitorSubtask, 0, numTours));
 
             // loop: all selected tours, selected tours can already be saved
             for (final TourData tourData : allTourData) {
-
-               final long currentTime = System.currentTimeMillis();
-               final long timeDiff = currentTime - lastUpdateTime;
-
-               // reduce logging
-               if (timeDiff > 500) {
-
-                  lastUpdateTime = currentTime;
-
-                  monitor.subTask(NLS.bind(Messages.Tour_Data_SaveTour_MonitorSubtask, numSavedTours.get(), numTours));
-               }
 
                saveImportedTours_10_Concurrent(
                      tourData,
                      person,
                      allSavedToursConcurrent,
                      monitor,
-                     numSavedTours);
+                     numSavedTours,
+                     lastUpdateTime,
+                     numTours);
             }
 
             // wait until all re-imports are performed
@@ -7067,12 +7056,14 @@ public class RawDataView extends ViewPart implements
       } finally {
 
          if (isInterrupted) {
+
             // Wait for already-submitted background tasks so H2 post-actions don't race them
             while (_saveTour_CountDownLatch.getCount() > 0) {
                try {
                   _saveTour_CountDownLatch.await();
                } catch (final InterruptedException e) {
-                  isInterrupted = true;
+                  // Thread interrupt flag is now cleared so the next await() will block;
+                  // isInterrupted is already true and will be restored after post-actions.
                }
             }
          }
@@ -7101,67 +7092,73 @@ public class RawDataView extends ViewPart implements
                                                 final TourPerson person,
                                                 final ArrayBlockingQueue<TourData> allSavedToursConcurrent,
                                                 final IProgressMonitor monitor,
-                                                final AtomicInteger numSavedTours) {
+                                                final AtomicInteger numSavedTours,
+                                                final AtomicLong lastUpdateTime,
+                                                final int numTours) {
 
-      // workaround for hibernate problems
-      if (tourData.isTourDeleted) {
-         monitor.worked(1);
-         numSavedTours.getAndIncrement();
-         _saveTour_CountDownLatch.countDown();
-
-         return;
-      }
-
-      if (tourData.getTourPerson() != null) {
-
-         /*
-          * Tour is already saved, resaving cannot be done in the import view it can be done in the
-          * tour editor
-          */
-         monitor.worked(1);
-         numSavedTours.getAndIncrement();
-         _saveTour_CountDownLatch.countDown();
-
-         return;
-      }
+      boolean isSubmitted = false;
 
       try {
 
-         // put tour data into the queue AND wait when it is full
+         // workaround for hibernate problems
+         if (tourData.isTourDeleted) {
+            return;
+         }
 
-         _saveTour_Queue.put(tourData);
+         if (tourData.getTourPerson() != null) {
+            /*
+             * Tour is already saved, resaving cannot be done in the import view it can be done in
+             * the tour editor
+             */
+            return;
+         }
 
-      } catch (final InterruptedException e) {
+         _saveTour_Executor.submit(() -> {
 
-         TourLogManager.log_EXCEPTION_WithStacktrace(e);
-         Thread.currentThread().interrupt();
-      }
-
-      _saveTour_Executor.submit(() -> {
-
-         try {
-
-            // get last added tour
-            final TourData queueItem_TourData = _saveTour_Queue.poll();
-
-            if (queueItem_TourData != null) {
+            try {
 
                saveImportedTours_20_Concurrent_OneTour(tourData, person, allSavedToursConcurrent);
+
+            } catch (final Exception e) {
+
+               TourLogManager.log_EXCEPTION_WithStacktrace(e);
+
+            } finally {
+
+               saveImportedTours_15_UpdateMonitor(monitor, numSavedTours, lastUpdateTime, numTours);
             }
+         });
 
-//            TourLogManager.addSubLog(TourLogState.TOUR_SAVED,
-//                  String.format(TourLogManager.LOG_TOUR_SAVE_TOURS_FILE,
-//                        tourData.getTourStartTime().format(TimeTools.Formatter_DateTime_S),
-//                        tourData.getImportFilePathNameText()));
+         isSubmitted = true;
 
-         } finally {
+      } finally {
 
-            monitor.worked(1);
-            numSavedTours.getAndIncrement();
+         if (!isSubmitted) {
 
-            _saveTour_CountDownLatch.countDown();
+            saveImportedTours_15_UpdateMonitor(monitor, numSavedTours, lastUpdateTime, numTours);
          }
-      });
+      }
+   }
+
+   private void saveImportedTours_15_UpdateMonitor(final IProgressMonitor monitor,
+                                                   final AtomicInteger numSavedTours,
+                                                   final AtomicLong lastUpdateTime,
+                                                   final int numTours) {
+
+      final int numSaved = numSavedTours.incrementAndGet();
+
+      monitor.worked(1);
+
+      final long currentTime = System.currentTimeMillis();
+      final long previousTime = lastUpdateTime.get();
+      final long timeDiff = currentTime - previousTime;
+
+      if (timeDiff > 500 && lastUpdateTime.compareAndSet(previousTime, currentTime)) {
+
+         monitor.subTask(NLS.bind(Messages.Tour_Data_SaveTour_MonitorSubtask, numSaved, numTours));
+      }
+
+      _saveTour_CountDownLatch.countDown();
    }
 
    /**
