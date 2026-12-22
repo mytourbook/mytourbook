@@ -201,6 +201,7 @@ public class SuuntoWorkoutsUploader extends TourbookCloudUploader {
    private HttpResponse<String> sendAsyncRequest(final TourData tourData, final HttpRequest request) {
 
       HttpResponse<String> response = null;
+
       try {
 
          response = OAuth2Utils.httpClient.send(request, BodyHandlers.ofString());
@@ -209,7 +210,13 @@ public class SuuntoWorkoutsUploader extends TourbookCloudUploader {
                response.statusCode() != HttpURLConnection.HTTP_CREATED) {
             logVendorError(response.body(), tourData);
          }
-      } catch (IOException | InterruptedException e) {
+
+      } catch (final IOException e) {
+
+         StatusUtil.log(e);
+
+      } catch (final InterruptedException e) {
+
          StatusUtil.log(e);
          Thread.currentThread().interrupt();
       }

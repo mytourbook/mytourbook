@@ -281,6 +281,8 @@ public class TourLocationManager {
 
 // SET_FORMATTING_ON
 
+   private static final Object _nominatimRateLock = new Object();
+
    public static class ZoomLevel {
 
       public int    zoomlevel;
@@ -1290,36 +1292,41 @@ public class TourLocationManager {
                                                                        final double longitude,
                                                                        final int zoomLevel) {
 
-      final long now = System.currentTimeMillis();
-      long waitingTime = now - _lastRetrievalTimeMS;
+      long waitingTime;
+      final long retrievalStartTime;
 
-      if (waitingTime < 1000) {
+      synchronized (_nominatimRateLock) {
 
-         /*
-          * Max requests are limited to 1 per second, we have to wait
-          * https://operations.osmfoundation.org/policies/nominatim/
-          */
+         final long now = System.currentTimeMillis();
+         final long elapsed = now - _lastRetrievalTimeMS;
 
-         waitingTime = 1000 - waitingTime;
+         if (elapsed < 1000) {
 
-         try {
+            /*
+             * Max requests are limited to 1 per second, we have to wait
+             * https://operations.osmfoundation.org/policies/nominatim/
+             */
+            waitingTime = 1000 - elapsed;
 
-            Thread.sleep(waitingTime);
+            try {
 
-         } catch (final InterruptedException e) {
-            StatusUtil.showStatus(e);
-            Thread.currentThread().interrupt();
+               Thread.sleep(waitingTime);
+
+            } catch (final InterruptedException e) {
+
+               Thread.currentThread().interrupt();
+               return null;
+            }
+
+         } else {
+
+            // waiting time >= 1000 ms -> adjust value for log message
+            waitingTime = 0;
          }
 
-      } else {
-
-         // waiting time >= 1000 ms -> adjust value for log message
-
-         waitingTime = 0;
+         retrievalStartTime = System.currentTimeMillis();
+         _lastRetrievalTimeMS = retrievalStartTime;
       }
-
-      final long retrievalStartTime = System.currentTimeMillis();
-      _lastRetrievalTimeMS = retrievalStartTime;
 
       final String language = Locale.getDefault().getLanguage();
 
@@ -1347,7 +1354,6 @@ public class TourLocationManager {
       ;
 
       if (_isLogging_AddressRetrieval) {
-
          System.out.println(requestUrl);
       }
 
@@ -1356,13 +1362,11 @@ public class TourLocationManager {
       if (Display.getCurrent() == null) {
 
          // this code is running not in the display thread, potentially in the progress thread
-
          getLocationData_15_Download_HttpRequest(requestUrl, downloadedData);
 
       } else {
 
          BusyIndicator.showWhile(Display.getDefault(), () -> {
-
             getLocationData_15_Download_HttpRequest(requestUrl, downloadedData);
          });
       }
@@ -1914,9 +1918,11 @@ public class TourLocationManager {
 
                   if (isModified) {
 
-                     TourManager.saveModifiedTour(tourData, false);
+                     final TourData savedTourData = TourManager.saveModifiedTour(tourData, false);
 
-                     savedTours.add(tourData);
+                     if (savedTourData != null) {
+                        savedTours.add(savedTourData);
+                     }
                   }
                }
             }
@@ -1924,10 +1930,14 @@ public class TourLocationManager {
 
          new ProgressMonitorDialog(TourbookPlugin.getAppShell()).run(true, true, runnable);
 
-      } catch (final InvocationTargetException | InterruptedException e) {
+      } catch (final InvocationTargetException e) {
 
-         StatusUtil.showStatus(e);
-         Thread.currentThread().interrupt();
+         final Throwable cause = e.getCause();
+         StatusUtil.showStatus(cause != null ? cause : e);
+
+      } catch (final InterruptedException e) {
+
+         // User canceled; do not show an error dialog or poison the SWT UI thread
       }
 
       if (savedTours.size() > 0) {
@@ -2267,28 +2277,26 @@ public class TourLocationManager {
                   }
 
                   if (startLocation != null) {
-
                      tourData.setTourStartPlace(startLocation);
                   }
 
                   if (endLocation != null) {
-
                      tourData.setTourEndPlace(endLocation);
                   }
 
                   if (isRemoveLocationAssoc_Start) {
-
                      tourData.setTourLocationStart(null);
                   }
 
                   if (isRemoveLocationAssoc_End) {
-
                      tourData.setTourLocationEnd(null);
                   }
 
-                  TourManager.saveModifiedTour(tourData, false);
+                  final TourData savedTourData = TourManager.saveModifiedTour(tourData, false);
 
-                  savedTours.add(tourData);
+                  if (savedTourData != null) {
+                     savedTours.add(savedTourData);
+                  }
 
                   monitor.worked(1);
                   monitor.subTask(SUB_TASK_NTH_OF_ALL.formatted(++numWorked, numTours));
@@ -2298,10 +2306,14 @@ public class TourLocationManager {
 
          new ProgressMonitorDialog(TourbookPlugin.getAppShell()).run(true, true, runnable);
 
-      } catch (final InvocationTargetException | InterruptedException e) {
+      } catch (final InvocationTargetException e) {
 
-         StatusUtil.showStatus(e);
-         Thread.currentThread().interrupt();
+         final Throwable cause = e.getCause();
+         StatusUtil.showStatus(cause != null ? cause : e);
+
+      } catch (final InterruptedException e) {
+
+         // User canceled; do not show an error dialog or poison the SWT UI thread
       }
 
       if (savedTours.size() > 0) {
@@ -2325,6 +2337,7 @@ public class TourLocationManager {
     *           When <code>true</code> then existing locations are ignored and retrieved again from
     *           the DB or location provider
     * @param oneActionLocation
+    * @param isSaveTour
     * @param isLogLocation
     */
    public static void setTourLocations(final List<TourData> allRequestedTours,
@@ -2458,7 +2471,7 @@ public class TourLocationManager {
                   /*
                    * End location
                    */
-                  if (isSetEndLocation) {
+                  if (isSetEndLocation && !monitor.isCanceled()) {
 
                      waitingTime = 0;
 
@@ -2533,27 +2546,31 @@ public class TourLocationManager {
                                     TourManager.getTourDateTimeShort(tourData),
                                     tourData.getTourStartPlace(),
                                     tourData.getTourEndPlace()));
-
                      }
 
                      if (isSaveTour) {
 
-                        TourManager.saveModifiedTour(tourData, false);
+                        final TourData savedTourData = TourManager.saveModifiedTour(tourData, false);
 
-                        savedTours.add(tourData);
+                        if (savedTourData != null) {
+                           savedTours.add(savedTourData);
+                        }
                      }
                   }
-
                }
             }
          };
 
          new ProgressMonitorDialog(TourbookPlugin.getAppShell()).run(true, true, runnable);
 
-      } catch (final InvocationTargetException | InterruptedException e) {
+      } catch (final InvocationTargetException e) {
 
-         StatusUtil.showStatus(e);
-         Thread.currentThread().interrupt();
+         final Throwable cause = e.getCause();
+         StatusUtil.showStatus(cause != null ? cause : e);
+
+      } catch (final InterruptedException e) {
+
+         // User canceled; do not show an error dialog or poison the SWT UI thread
       }
 
       if (savedTours.size() > 0) {

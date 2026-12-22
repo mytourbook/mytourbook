@@ -74,6 +74,7 @@ public class OAuth2Utils {
             .build();
 
       try {
+
          final HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
          final String responseBody = response.body();
@@ -82,7 +83,13 @@ public class OAuth2Utils {
          } else {
             StatusUtil.logError(responseBody);
          }
-      } catch (IOException | InterruptedException e) {
+
+      } catch (final IOException e) {
+
+         StatusUtil.log(e);
+
+      } catch (final InterruptedException e) {
+
          StatusUtil.log(e);
          Thread.currentThread().interrupt();
       }

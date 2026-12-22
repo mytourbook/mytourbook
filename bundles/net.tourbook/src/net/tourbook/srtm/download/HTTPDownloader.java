@@ -23,9 +23,11 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
 import java.net.UnknownHostException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.tourbook.application.TourbookPlugin;
 import net.tourbook.common.UI;
@@ -49,8 +51,10 @@ public class HTTPDownloader {
 
       final TileInfoManager tileInfoMgr = TileInfoManager.getInstance();
       final long[] numBytes_Written = new long[1];
+      final AtomicBoolean isDownloading = new AtomicBoolean(true);
 
-      if (Display.getCurrent() != null) {
+      final Display currentDisplay = Display.getCurrent();
+      if (currentDisplay != null) {
 
          /*
           * Display info in the status line when this is running in the UI thread because the
@@ -63,10 +67,16 @@ public class HTTPDownloader {
          @Override
          protected IStatus run(final IProgressMonitor monitor) {
 
+            if (!isDownloading.get() || monitor.isCanceled()) {
+               return Status.OK_STATUS;
+            }
+
             tileInfoMgr.updateSRTMTileInfo(TileEventId.SRTM_DATA_LOADING_MONITOR, remoteFileName, numBytes_Written[0]);
 
-            // update every 500ms
-            this.schedule(500);
+            // update every 500ms while still downloading
+            if (isDownloading.get() && !monitor.isCanceled()) {
+               this.schedule(500);
+            }
 
             return Status.OK_STATUS;
          }
@@ -90,7 +100,7 @@ public class HTTPDownloader {
 
                final String resourceUrl = baseUrl + remoteFileName;
 
-               // show log in log view that a download durting tour import is visible
+               // show log in log view that a download during tour import is visible
                TourLogManager.log_INFO(NLS.bind(Messages.Log_SRTM_DownloadingResource, resourceUrl));
 
                System.out.println(HTTPDownloader.class.getCanonicalName() + " - downloading: " + resourceUrl); //$NON-NLS-1$
@@ -101,6 +111,10 @@ public class HTTPDownloader {
                int numBytes_Read;
 
                while ((numBytes_Read = inputStream.read(buffer)) != -1) {
+
+                  if (monitor.isCanceled()) {
+                     return Status.CANCEL_STATUS;
+                  }
 
                   outputStream.write(buffer, 0, numBytes_Read);
                   numBytes_Written[0] += numBytes_Read;
@@ -160,40 +174,47 @@ public class HTTPDownloader {
       monitorJob.schedule();
       downloadJob.schedule();
 
-      // wait until the download job is finished
       try {
-         downloadJob.join();
-      } catch (final InterruptedException e) {
-         e.printStackTrace();
-         Thread.currentThread().interrupt();
-      }
 
-      // stop monitor job
-      try {
-         monitorJob.cancel();
-         monitorJob.join();
-      } catch (final InterruptedException e) {
-         e.printStackTrace();
-         Thread.currentThread().interrupt();
-      }
+         if (currentDisplay != null) {
 
-      // throw exception when it occured during the download
-      final IStatus result = downloadJob.getResult();
-      if (result != null) {
-         final Exception e = (Exception) result.getException();
-         if (e != null) {
-            throw (e);
+            // Pump SWT event loop when called from the UI thread so the UI stays responsive
+            while (downloadJob.getResult() == null) {
+               if (!currentDisplay.readAndDispatch()) {
+                  currentDisplay.sleep();
+               }
+            }
+
+         } else {
+
+            // On a background thread, let InterruptedException propagate cleanly instead of
+            // poisoning the thread before subsequent H2 saves
+            downloadJob.join();
          }
+
+      } finally {
+
+         isDownloading.set(false);
+         monitorJob.cancel();
       }
 
+      // throw exception when it occurred during the download
+      final IStatus result = downloadJob.getResult();
+      if (result != null && result.getException() instanceof final Exception e) {
+         throw e;
+      }
    }
+
 
    protected InputStream getInputStream(final String urlAddress) throws Exception {
 
-      final URL url = new URL(urlAddress);
+      final URL url = URI.create(urlAddress).toURL();
       final URLConnection urlConnection = url.openConnection();
-      final InputStream inputStream = urlConnection.getInputStream();
 
-      return inputStream;
+      urlConnection.setConnectTimeout(10_000);
+      urlConnection.setReadTimeout(30_000);
+
+      return urlConnection.getInputStream();
    }
+
 }

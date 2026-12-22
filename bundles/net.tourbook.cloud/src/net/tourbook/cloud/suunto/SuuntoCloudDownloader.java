@@ -431,10 +431,17 @@ public class SuuntoCloudDownloader extends TourbookCloudDownloader {
 
             return new ObjectMapper().readValue(response.body(), Workouts.class);
          }
-      } catch (IOException | InterruptedException e) {
+
+      } catch (final IOException e) {
+
+         StatusUtil.log(e);
+
+      } catch (final InterruptedException e) {
+
          StatusUtil.log(e);
          Thread.currentThread().interrupt();
       }
+
 
       return null;
    }

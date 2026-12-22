@@ -1919,15 +1919,17 @@ public class PhotoImageLoader {
        */
       try {
 
-         while (waitingQueueOriginal.size() > 0) {
+         while (!waitingQueueOriginal.isEmpty()) {
 
             Thread.sleep(PhotoLoadManager.DELAY_TO_CHECK_WAITING_QUEUE);
          }
 
       } catch (final InterruptedException e) {
 
-         // this should not happen, I hope so
+         setState_Undefined();
          Thread.currentThread().interrupt();
+
+         return false;
       }
 
       boolean isLoadedImageInRequestedQuality = false;
@@ -2046,15 +2048,17 @@ public class PhotoImageLoader {
        */
       try {
 
-         while (waitingQueueOriginal.size() > 0) {
+         while (!waitingQueueOriginal.isEmpty()) {
 
             Thread.sleep(PhotoLoadManager.DELAY_TO_CHECK_WAITING_QUEUE);
          }
 
       } catch (final InterruptedException e) {
 
-         // should not happen, I hope so
+         setState_Undefined();
          Thread.currentThread().interrupt();
+
+         return false;
       }
 
       boolean isLoadedImageInRequestedQuality = false;

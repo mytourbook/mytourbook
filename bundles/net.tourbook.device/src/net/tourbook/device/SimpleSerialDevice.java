@@ -133,7 +133,9 @@ public abstract class SimpleSerialDevice extends ExternalDevice {
          try {
             Thread.sleep(100);
          } catch (final InterruptedException e2) {
-            e2.printStackTrace();
+            _isCancelImport = true;
+            _rawDataBuffer.reset();
+            break;
          }
 
          if (isReceivingStarted == false) {
@@ -198,9 +200,9 @@ public abstract class SimpleSerialDevice extends ExternalDevice {
 
       // wait for the port thread to be terminated
       try {
-         portThread.join();
+         portThread.join(5000);
       } catch (final InterruptedException e) {
-         e.printStackTrace();
+         // Ignore interrupt while waiting for serial thread teardown
       }
    }
 

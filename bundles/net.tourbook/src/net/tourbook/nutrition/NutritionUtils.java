@@ -350,6 +350,7 @@ public class NutritionUtils {
             .build();
 
       try {
+
          final HttpResponse<String> response =
                _httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
@@ -359,7 +360,7 @@ public class NutritionUtils {
          if (statusCode == HttpURLConnection.HTTP_OK &&
                net.tourbook.common.util.StringUtils.hasContent(responseBody)) {
 
-            return deserializeResponse(response.body(), productSearchType);
+            return deserializeResponse(responseBody, productSearchType);
 
          } else {
 
@@ -368,33 +369,38 @@ public class NutritionUtils {
                   statusCode + ": " + //$NON-NLS-1$
                   responseBody);
          }
-      } catch (JsonProcessingException | RejectedExecutionException e) {
+
+      } catch (final IOException | RejectedExecutionException e) {
+
+         final String errorMessage = e.getMessage() != null ? e.getMessage() : e.toString();
 
          final IStatus status = new Status(
                IStatus.ERROR,
                TourbookPlugin.PLUGIN_ID,
-               e.getMessage(),
+               errorMessage,
                null);
 
-         //Use a multiStatus as, otherwise, long errors create windows that are too
-         //big to be displayed in the error dialog
+         // Use a MultiStatus as, otherwise, long errors create windows that are too
+         // big to be displayed in the error dialog
          final MultiStatus multiStatus = new MultiStatus(
                TourbookPlugin.PLUGIN_ID,
                IStatus.ERROR,
                new IStatus[] { status },
                UI.EMPTY_STRING,
                null);
-         Display.getDefault().syncExec(() -> ErrorDialog.openError(
-               Display.getCurrent().getActiveShell(),
+
+         final Display display = Display.getDefault();
+         display.syncExec(() -> ErrorDialog.openError(
+               display.getActiveShell(),
                Messages.Dialog_SearchProduct_Title,
                Messages.Dialog_SearchProduct_Label_Error_Message,
                multiStatus));
 
-         StatusUtil.logError(e.getMessage());
+         StatusUtil.logError(errorMessage);
 
-      } catch (IOException | InterruptedException e) {
+      } catch (final InterruptedException e) {
 
-         StatusUtil.logError(e.getMessage());
+         StatusUtil.logError(e.getMessage() != null ? e.getMessage() : e.toString());
          Thread.currentThread().interrupt();
       }
 

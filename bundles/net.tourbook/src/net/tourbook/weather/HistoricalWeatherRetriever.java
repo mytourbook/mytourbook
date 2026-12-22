@@ -150,10 +150,16 @@ public abstract class HistoricalWeatherRetriever {
             return UI.EMPTY_STRING;
          }
 
+      } catch (final InterruptedException ex) {
+
+         logVendorError(ex.getMessage() != null ? ex.getMessage() : ex.toString());
+         Thread.currentThread().interrupt();
+
+         return UI.EMPTY_STRING;
+
       } catch (final Exception ex) {
 
-         logVendorError(ex.getMessage());
-         Thread.currentThread().interrupt();
+         logVendorError(ex.getMessage() != null ? ex.getMessage() : ex.toString());
 
          return UI.EMPTY_STRING;
       }
