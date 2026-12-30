@@ -237,12 +237,7 @@ public class RawDataManager {
     * {@link DeviceSensor#createSensorKey(Integer, String, Integer, String, String, Short)}
     */
    private static final ConcurrentHashMap<String, DeviceSensor> _allImported_NewDeviceSensors            = new ConcurrentHashMap<>();
-
    //
-   /**
-    * Contains the device data imported from the device/file
-    */
-   private static final DeviceData               _deviceData        = new DeviceData();
    //
    private static ThreadPoolExecutor             _importTour_Executor;
    private static CountDownLatch                 _importTour_CountDownLatch;
@@ -2017,10 +2012,6 @@ public class RawDataManager {
       }
    }
 
-   public DeviceData getDeviceData() {
-      return _deviceData;
-   }
-
    /**
     * @return Returns filenames of all imported tour files which are displayed in the import view
     */
@@ -2060,10 +2051,11 @@ public class RawDataManager {
     *
     * @param dbTourData
     * @param importedFilePathName
-    * @param dbFilePathName
+    *
+    * @return Returns the selected {@link ReplaceImportFilenameAction}
     */
-   private synchronized void getSelectedImportFilenameReplacementOption(final TourData dbTourData,
-                                                                        final String importedFilePathName) {
+   private synchronized ReplaceImportFilenameAction getSelectedImportFilenameReplacementOption(final TourData dbTourData,
+                                                                                               final String importedFilePathName) {
 
       if (_selectedImportFilenameReplacementOption == ReplaceImportFilenameAction.DO_NOTHING
             || _selectedImportFilenameReplacementOption == ReplaceImportFilenameAction.REPLACE_IMPORT_FILENAME_IN_SAVED_TOUR//
@@ -2119,6 +2111,8 @@ public class RawDataManager {
             }
          });
       }
+
+      return _selectedImportFilenameReplacementOption;
    }
 
    private ReplaceImportFilenameAction getSelectedImportFilenameReplacementOption_10(final int selectedOption) {
@@ -2242,19 +2236,21 @@ public class RawDataManager {
             int numLastWorked = 0;
 
             // loop: import all selected files
-            for (final ImportFile filePath : allImportFilePaths) {
+            for (int fileIndex = 0; fileIndex < numAllFiles; fileIndex++) {
+
+               final ImportFile filePath = allImportFilePaths.get(fileIndex);
 
                if (monitor.isCanceled()) {
 
                   // stop importing but process imported tours
-
                   importState_Process.isImportCanceled_ByMonitor().set(true);
 
                   /*
-                   * Count down all, that the import task can finish but process imported tours
+                   * Count down only the remaining unsubmitted files so active workers still finish
+                   * cleanly
                    */
-                  long numCounts = _importTour_CountDownLatch.getCount();
-                  while (numCounts-- > 0) {
+                  int numRemainingFiles = numAllFiles - fileIndex;
+                  while (numRemainingFiles-- > 0) {
                      _importTour_CountDownLatch.countDown();
                   }
 
@@ -2326,9 +2322,11 @@ public class RawDataManager {
 
          new ProgressMonitorDialog(Display.getDefault().getActiveShell()).run(true, true, importRunnable);
 
-      } catch (final Exception e) {
+      } catch (final InterruptedException e) {
          TourLogManager.log_EXCEPTION_WithStacktrace(e);
          Thread.currentThread().interrupt();
+      } catch (final Exception e) {
+         TourLogManager.log_EXCEPTION_WithStacktrace(e);
       }
    }
 
@@ -2339,27 +2337,31 @@ public class RawDataManager {
       try {
 
          // put file path into the queue AND wait when it is full
-
          _importTour_Queue.put(filePath);
 
       } catch (final InterruptedException e) {
 
          TourLogManager.log_EXCEPTION_WithStacktrace(e);
          Thread.currentThread().interrupt();
+
+         _importTour_CountDownLatch.countDown();
+
+         return;
       }
 
       _importTour_Executor.submit(() -> {
 
-         // get last added item
+         // get next item from the queue
          final ImportFile queueItem_FilePath = _importTour_Queue.poll();
 
          try {
 
-            if (queueItem_FilePath != null) {
+            if (queueItem_FilePath != null
+                  && !importState_Process.isImportCanceled_ByMonitor().get()) {
 
                importTours_FromMultipleFiles_30_OneFile(
 
-                     filePath,
+                     queueItem_FilePath,
                      importState_Process);
             }
 
@@ -2379,80 +2381,88 @@ public class RawDataManager {
       final long start = System.nanoTime();
 
       final String osFilePath = filePath.osFilePath;
-      File importFile = new File(osFilePath);
+      final boolean isTourBookFileSystem = FileSystemManager.isFileFromTourBookFileSystem(osFilePath);
 
-      if (FileSystemManager.isFileFromTourBookFileSystem(osFilePath)) {
+      final File importFile = isTourBookFileSystem
+            ? FileSystemManager.copyLocally(osFilePath)
+            : new File(osFilePath);
 
-         importFile = FileSystemManager.copyLocally(osFilePath);
+      if (importFile == null) {
+         return;
       }
 
-      final Map<Long, TourData> allImportedToursFromOneFile = new HashMap<>();
+      try {
 
-      final ImportState_File importState_File = importTours_FromOneFile(
+         final Map<Long, TourData> allImportedToursFromOneFile = new HashMap<>();
 
-            importFile, //                   importFile
-            null, //                         destinationPath
-            null, //                         fileCollision
-            false, //                        isBuildNewFileNames
-            true, //                         isTourDisplayedInImportView
-            allImportedToursFromOneFile,
-            importState_Process //
-      );
+         final ImportState_File importState_File = importTours_FromOneFile(
 
-      final long end = System.nanoTime();
+               importFile, //                   importFile
+               null, //                         destinationPath
+               null, //                         fileCollision
+               false, //                        isBuildNewFileNames
+               true, //                         isTourDisplayedInImportView
+               allImportedToursFromOneFile,
+               importState_Process //
+         );
 
-      final double timeDiff = (end - start) / 1_000_000_000.0;
-      final String importTime = String.format(Messages.Log_Import_Part_Time, timeDiff);
+         final long end = System.nanoTime();
 
-      if (importState_File.isFileImportedWithValidData) {
+         final double timeDiff = (end - start) / 1_000_000_000.0;
+         final String importTime = String.format(Messages.Log_Import_Part_Time, timeDiff);
 
-         // update state
-         for (final TourData importedTourData : allImportedToursFromOneFile.values()) {
+         if (importState_File.isFileImportedWithValidData) {
 
-            importedTourData.isBackupImportFile = filePath.isBackupImportFile;
+            // update state
+            for (final TourData importedTourData : allImportedToursFromOneFile.values()) {
 
-            String numTimeSlices = UI.EMPTY_STRING;
+               importedTourData.isBackupImportFile = filePath.isBackupImportFile;
 
-            if (importedTourData.timeSerie != null) {
-               numTimeSlices = String.format(Messages.Log_Import_Part_TimeSlices, importedTourData.timeSerie.length);
+               String numTimeSlices = UI.EMPTY_STRING;
+
+               if (importedTourData.timeSerie != null) {
+                  numTimeSlices = String.format(Messages.Log_Import_Part_TimeSlices, importedTourData.timeSerie.length);
+               }
+
+               if (importState_Process.isLog_OK()) {
+
+                  // {0} <- {1}
+                  final String defaultMessage = NLS.bind(Messages.Log_Import_Tour_Imported,
+                        TourManager.getTourDateTimeShort(importedTourData),
+                        osFilePath);
+
+                  TourLogManager.subLog_OK(importTime + numTimeSlices + defaultMessage);
+               }
             }
 
-            if (importState_Process.isLog_OK()) {
+            final int numImportedToursFromOneFile = allImportedToursFromOneFile.size();
 
-               // {0} <- {1}
-               final String defaultMessage = NLS.bind(Messages.Log_Import_Tour_Imported,
-                     TourManager.getTourDateTimeShort(importedTourData),
-                     osFilePath);
+            // reduce log noise: log only when more than ONE tour is imported from ONE file
+            if (importState_Process.isLog_INFO() && numImportedToursFromOneFile > 1) {
 
-               TourLogManager.subLog_OK(importTime + numTimeSlices + defaultMessage);
+               TourLogManager.subLog_INFO(importTime + NLS.bind(Messages.Log_Import_Tours_Imported_From_File,
+                     numImportedToursFromOneFile,
+                     osFilePath));
+            }
+
+         } else {
+
+            // import failed
+
+            if (importState_File.isImportLogged == false) {
+
+               // do default logging
+               TourLogManager.subLog_ERROR(importTime + String.format(Messages.Log_Import_Failed, osFilePath));
             }
          }
 
-         final int numImportedToursFromOneFile = allImportedToursFromOneFile.size();
+      } finally {
 
-         // reduce log noise: log only when more than ONE tour is imported from ONE file
-         if (importState_Process.isLog_INFO() && numImportedToursFromOneFile > 1) {
+         if (isTourBookFileSystem) {
 
-            TourLogManager.subLog_INFO(importTime + NLS.bind(Messages.Log_Import_Tours_Imported_From_File,
-                  numImportedToursFromOneFile,
-                  osFilePath));
+            // Delete the temporary created file
+            FileUtils.deleteIfExists(importFile.toPath());
          }
-
-      } else {
-
-         // import failed
-
-         if (importState_File.isImportLogged == false) {
-
-            // do default logging
-            TourLogManager.subLog_ERROR(importTime + String.format(Messages.Log_Import_Failed, osFilePath));
-         }
-      }
-
-      if (FileSystemManager.isFileFromTourBookFileSystem(osFilePath)) {
-
-         // Delete the temporary created file
-         FileUtils.deleteIfExists(importFile.toPath());
       }
    }
 
@@ -2477,7 +2487,7 @@ public class RawDataManager {
     *           Contains all tours which are imported from <code>importFile</code>
     * @param importState_Process
     *
-    * @return Returns <code>true</code> when the import was successfully
+    * @return Returns {@link ImportState_File} with the import status and results
     */
    public ImportState_File importTours_FromOneFile(final File importFile,
                                                    final String destinationPath,
@@ -2523,7 +2533,7 @@ public class RawDataManager {
       }
       final String fileExtension = importFilePathName.substring(dotPos + 1);
 
-      BusyIndicator.showWhile(null, () -> {
+      final Runnable importRunnable = () -> {
 
          boolean isDataImported = false;
          final ArrayList<String> additionalImportedFiles = new ArrayList<>();
@@ -2654,7 +2664,13 @@ public class RawDataManager {
 
          // cleanup
          additionalImportedFiles.clear();
-      });
+      };
+
+      if (Display.getCurrent() != null) {
+         BusyIndicator.showWhile(display, importRunnable);
+      } else {
+         importRunnable.run();
+      }
 
       return importState_File;
    }
@@ -2730,7 +2746,6 @@ public class RawDataManager {
 
             device.processDeviceData(
                   sourceFileName,
-                  _deviceData,
                   _allImported_Tours,
                   allNewlyImportedToursFromOneFile,
                   importState_File,
@@ -4088,10 +4103,14 @@ public class RawDataManager {
             }
          }
 
-      } catch (final InvocationTargetException | InterruptedException e) {
+      } catch (final InterruptedException e) {
 
          TourLogManager.log_EXCEPTION_WithStacktrace(e);
          Thread.currentThread().interrupt();
+
+      } catch (final InvocationTargetException e) {
+
+         TourLogManager.log_EXCEPTION_WithStacktrace(e);
       }
    }
 
@@ -4170,20 +4189,23 @@ public class RawDataManager {
       try {
 
          // put tour ID (queue item) into the queue AND wait when it is full
-
          _loadingTour_Queue.put(importedTourData);
 
       } catch (final InterruptedException e) {
 
          StatusUtil.log(e);
          Thread.currentThread().interrupt();
+
+         _loadingTour_CountDownLatch.countDown();
+
+         return;
       }
 
       _loadingTour_Executor.submit(() -> {
 
          try {
 
-            // get last added item
+            // get next item from the queue
             final TourData queueItem_ImportedTourData = _loadingTour_Queue.poll();
 
             if (queueItem_ImportedTourData != null) {
@@ -4250,8 +4272,6 @@ public class RawDataManager {
 
                /**
                 * Set newly import filename into the tour which was already saved in the db.
-                * <p>
-                * This
                 */
                final String importedFilePathName = importedTourData.getImportFilePathName();
                final String dbFilePathName = dbTourData.getImportFilePathName();
@@ -4261,9 +4281,9 @@ public class RawDataManager {
 
                   // saved file path name is different when compared with the imported file path name
 
-                  getSelectedImportFilenameReplacementOption(dbTourData, importedFilePathName);
+                  final ReplaceImportFilenameAction replacementOption = getSelectedImportFilenameReplacementOption(dbTourData, importedFilePathName);
 
-                  switch (_selectedImportFilenameReplacementOption) {
+                  switch (replacementOption) {
 
                   case REPLACE_IMPORT_FILENAME_IN_SAVED_TOUR:
                   case REPLACE_IMPORT_FILENAME_IN_ALL_SAVED_TOUR:
@@ -4275,7 +4295,7 @@ public class RawDataManager {
                      replacedTourData.setDeviceFirmwareVersion(importedTourData.getDeviceFirmwareVersion());
 
                      // save tour
-                     replacedTourData = TourDatabase.saveTour_Concurrent(dbTourData, true);
+                     replacedTourData = TourDatabase.saveTour_Concurrent(replacedTourData, true);
 
                      allSavedTourIds.add(replacedTourData.getTourId());
 
@@ -4293,6 +4313,7 @@ public class RawDataManager {
                            Messages.Log_Import_SkippedImportFile,
                            importedFilePathName,
                            TourManager.getTourDateTimeShort(replacedTourData)));
+                     break;
 
                   default:
                      break;

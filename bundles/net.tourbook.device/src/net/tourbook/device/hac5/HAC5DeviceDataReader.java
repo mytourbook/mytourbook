@@ -33,7 +33,6 @@ import net.tourbook.common.util.StatusUtil;
 import net.tourbook.data.TimeData;
 import net.tourbook.data.TourData;
 import net.tourbook.device.DeviceReaderTools;
-import net.tourbook.importdata.DeviceData;
 import net.tourbook.importdata.ImportState_File;
 import net.tourbook.importdata.ImportState_Process;
 import net.tourbook.importdata.RawDataManager;
@@ -190,7 +189,6 @@ public class HAC5DeviceDataReader extends TourbookDevice {
 
    @Override
    public void processDeviceData(final String importFilePath,
-                                 final DeviceData deviceData,
                                  final Map<Long, TourData> alreadyImportedTours,
                                  final Map<Long, TourData> newlyImportedTours,
                                  final ImportState_File importState_File,
@@ -201,10 +199,6 @@ public class HAC5DeviceDataReader extends TourbookDevice {
       RandomAccessFile file = null;
 
       final HAC5DeviceData hac5DeviceData = new HAC5DeviceData();
-
-      boolean isFirstTour = true;
-      int firstTourDay = 1;
-      int firstTourMonth = 1;
 
       GregorianCalendar fileDate = null;
 
@@ -309,14 +303,6 @@ public class HAC5DeviceDataReader extends TourbookDevice {
                   startBlock.hour,
                   startBlock.minute,
                   0);
-            /*
-             * get date from the last tour
-             */
-            if (isFirstTour) {
-               isFirstTour = false;
-               firstTourDay = startBlock.day;
-               firstTourMonth = startBlock.month;
-            }
 
             /*
              * read/save BB records
@@ -545,13 +531,6 @@ public class HAC5DeviceDataReader extends TourbookDevice {
                e1.printStackTrace();
             }
          }
-      }
-
-      if (importState_File.isFileImportedWithValidData) {
-
-         deviceData.transferYear = (short) fileDate.get(Calendar.YEAR);
-         deviceData.transferMonth = (short) firstTourMonth;
-         deviceData.transferDay = (short) firstTourDay;
       }
    }
 

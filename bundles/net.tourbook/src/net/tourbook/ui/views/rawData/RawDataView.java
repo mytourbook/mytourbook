@@ -5908,10 +5908,14 @@ public class RawDataView extends ViewPart implements
                   _display.syncExec(() -> importState_Process.runPostProcess());
                });
 
-      } catch (final Exception e) {
+      } catch (final InterruptedException e) {
 
          TourLogManager.log_EXCEPTION_WithStacktrace(e);
          Thread.currentThread().interrupt();
+
+      } catch (final Exception e) {
+
+         TourLogManager.log_EXCEPTION_WithStacktrace(e);
 
       } finally {
 
@@ -5988,7 +5992,7 @@ public class RawDataView extends ViewPart implements
             }
          }
 
-         if (canCancelProcess && monitor.isCanceled()) {
+         if (canCancelProcess && monitor != null && monitor.isCanceled()) {
 
             // stop importing but process imported tours
 
@@ -7434,6 +7438,7 @@ public class RawDataView extends ViewPart implements
       } catch (final InterruptedException e) {
 
          TourLogManager.log_EXCEPTION_WithStacktrace(e);
+         Thread.currentThread().interrupt();
       }
    }
 
@@ -7649,7 +7654,6 @@ public class RawDataView extends ViewPart implements
                watchKey = folderWatcher.take();
 
                if (Thread.currentThread().isInterrupted()) {
-                  Thread.currentThread().interrupt();
                   throw new InterruptedException(); // Needed because DropboxFileWatcher take() doesn't throw interruptedException when interrupted
                }
 
@@ -7677,11 +7681,18 @@ public class RawDataView extends ViewPart implements
             }
             while (watchKey.reset());
 
-         } catch (final InterruptedException | ClosedWatchServiceException e3) {
-            // no-op
+         } catch (final InterruptedException e3) {
+            
             Thread.currentThread().interrupt();
-         } catch (final Exception e4) {
-            TourLogManager.log_EXCEPTION_WithStacktrace(e4);
+            
+         } catch (final ClosedWatchServiceException e4) {
+            
+            // watcher was closed during dispose(), exit cleanly
+            
+         } catch (final Exception e5) {
+            
+            TourLogManager.log_EXCEPTION_WithStacktrace(e5);
+            
          } finally {
 
             try {
@@ -7692,8 +7703,8 @@ public class RawDataView extends ViewPart implements
                if (folderWatcher != null) {
                   folderWatcher.close();
                }
-            } catch (final Exception e5) {
-               TourLogManager.log_EXCEPTION_WithStacktrace(e5);
+            } catch (final Exception e6) {
+               TourLogManager.log_EXCEPTION_WithStacktrace(e6);
             }
          }
       };

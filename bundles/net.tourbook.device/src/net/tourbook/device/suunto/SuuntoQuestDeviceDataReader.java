@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2021 Frédéric Bard and Contributors
+ * Copyright (C) 2021, 2026 Frédéric Bard and Contributors
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -28,7 +28,6 @@ import net.tourbook.common.util.StatusUtil;
 import net.tourbook.common.util.StringUtils;
 import net.tourbook.data.TourData;
 import net.tourbook.device.InvalidDeviceSAXException;
-import net.tourbook.importdata.DeviceData;
 import net.tourbook.importdata.ImportState_File;
 import net.tourbook.importdata.ImportState_Process;
 import net.tourbook.importdata.SerialParameters;
@@ -78,6 +77,7 @@ public class SuuntoQuestDeviceDataReader extends TourbookDevice {
     * Check if the file is a valid Suunto Quest XML file by checking some tags.
     *
     * @param importFilePath
+    *
     * @return Returns <code>true</code> when the file contains Suunto content.
     */
    private boolean isValidSuuntoXMLFile(final String importFilePath) {
@@ -117,7 +117,6 @@ public class SuuntoQuestDeviceDataReader extends TourbookDevice {
 
    @Override
    public void processDeviceData(final String importFilePath,
-                                 final DeviceData deviceData,
                                  final Map<Long, TourData> alreadyImportedTours,
                                  final Map<Long, TourData> newlyImportedTours,
                                  final ImportState_File importState_File,

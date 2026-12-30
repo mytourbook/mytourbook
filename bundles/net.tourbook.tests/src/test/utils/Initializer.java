@@ -133,7 +133,6 @@ public class Initializer {
       final FitDataReader fitDataReader = new FitDataReader();
 
       fitDataReader.processDeviceData(importFilePath,
-            null,
             alreadyImportedTours,
             newlyImportedTours,
             new ImportState_File(),
@@ -150,7 +149,6 @@ public class Initializer {
       final String testFilePath = FilesUtils.getAbsoluteFilePath(importFilePath);
 
       deviceDataReader.processDeviceData(testFilePath,
-            null,
             alreadyImportedTours,
             newlyImportedTours,
             new ImportState_File(),

@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2022, 2023 Frédéric Bard
+ * Copyright (C) 2022, 2026 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -22,7 +22,6 @@ import java.util.HashMap;
 import net.tourbook.common.UI;
 import net.tourbook.common.time.TimeTools;
 import net.tourbook.data.TourData;
-import net.tourbook.importdata.DeviceData;
 import net.tourbook.importdata.ImportState_File;
 import net.tourbook.importdata.ImportState_Process;
 import net.tourbook.importdata.TourbookDevice;
@@ -59,7 +58,6 @@ public abstract class DeviceDataReaderTester {
       assertTrue(tourbookDevice.validateRawData(importFileAbsolutePath));
 
       tourbookDevice.processDeviceData(importFileAbsolutePath,
-            new DeviceData(),
             new HashMap<>(),
             newlyImportedTours,
             new ImportState_File(),

@@ -35,7 +35,6 @@ import net.tourbook.common.util.StringUtils;
 import net.tourbook.common.util.Util;
 import net.tourbook.data.TimeData;
 import net.tourbook.data.TourData;
-import net.tourbook.importdata.DeviceData;
 import net.tourbook.importdata.ImportState_File;
 import net.tourbook.importdata.TourbookDevice;
 import net.tourbook.tour.TourLogManager;
@@ -213,7 +212,6 @@ class GarminTCX_SAXHandler extends DefaultHandler {
 
    GarminTCX_SAXHandler(final TourbookDevice deviceDataReader,
                         final String importFileName,
-                        final DeviceData deviceData,
                         final Map<Long, TourData> alreadyImportedTours,
                         final Map<Long, TourData> newlyImportedTours,
                         final ImportState_File importState_File) {

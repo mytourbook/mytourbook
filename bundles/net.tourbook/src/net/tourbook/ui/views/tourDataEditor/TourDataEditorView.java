@@ -629,7 +629,7 @@ public class TourDataEditorView extends ViewPart implements
    //
    private final NumberFormat                                         _nfLatLon                       = NumberFormat.getNumberInstance();
    //
-   private TourData                                                   _tourData;
+   private volatile TourData                                          _tourData;
    private boolean                                                    _isOneGearValue;
    //
    private Color                                                      _foregroundColor_Default;

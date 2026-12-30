@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2021 Wolfgang Schramm and Contributors
+ * Copyright (C) 2021, 2026 Wolfgang Schramm and Contributors
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -30,7 +30,6 @@ import net.tourbook.common.util.StatusUtil;
 import net.tourbook.data.TourData;
 import net.tourbook.data.TourType;
 import net.tourbook.device.gpx.GPXDeviceDataReader;
-import net.tourbook.importdata.DeviceData;
 import net.tourbook.importdata.ImportState_File;
 import net.tourbook.importdata.ImportState_Process;
 import net.tourbook.importdata.RawDataManager;
@@ -62,7 +61,6 @@ public class Polar_PPD_Data {
 // private Polar_PPD_DataReader    _polar_PPD_DataReader;
    private Polar_PDD_DataReader _polar_PDD_DataReader_Silent;
 
-   private DeviceData           _deviceData;
 
    @SuppressWarnings("unused")
    private class Person {
@@ -86,7 +84,6 @@ public class Polar_PPD_Data {
 
       @Override
       public void processDeviceData(final String importFilePath,
-                                    final DeviceData deviceData,
                                     final Map<Long, TourData> alreadyImportedTours,
                                     final Map<Long, TourData> newlyImportedTours,
                                     final ImportState_File importState_File,
@@ -96,7 +93,6 @@ public class Polar_PPD_Data {
 
          super.processDeviceData(
                importFilePath,
-               deviceData,
                alreadyImportedTours,
                newlyImportedTours,
 
@@ -141,8 +137,7 @@ public class Polar_PPD_Data {
                          final ImportState_File importState_File,
                          final ImportState_Process importState_Process,
 
-                         final Polar_PPD_DataReader polar_PPD_DataReader,
-                         final DeviceData deviceData) {
+                         final Polar_PPD_DataReader polar_PPD_DataReader) {
 
       _importFilePath = importFilePath;
       _alreadyImportedTours = alreadyImportedTours;
@@ -151,8 +146,7 @@ public class Polar_PPD_Data {
       _importState_File = importState_File;
       _importState_Process = importState_Process;
 
-//      _polar_PPD_DataReader = polar_PPD_DataReader;
-      _deviceData = deviceData;
+//    _polar_PPD_DataReader = polar_PPD_DataReader;
 
       _polar_PDD_DataReader_Silent = new SilentPolarPDDDataReader();
    }
@@ -233,7 +227,6 @@ public class Polar_PPD_Data {
                _polar_PDD_DataReader_Silent.processDeviceData(
 
                      pddFile.getAbsolutePath(),
-                     _deviceData,
                      _alreadyImportedTours,
                      _newlyImportedTours,
 

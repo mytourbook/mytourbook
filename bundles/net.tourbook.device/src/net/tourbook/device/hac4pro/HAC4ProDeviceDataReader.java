@@ -37,7 +37,6 @@ import java.util.Map;
 import net.tourbook.data.TimeData;
 import net.tourbook.data.TourData;
 import net.tourbook.device.DeviceReaderTools;
-import net.tourbook.importdata.DeviceData;
 import net.tourbook.importdata.ImportState_File;
 import net.tourbook.importdata.ImportState_Process;
 import net.tourbook.importdata.SerialParameters;
@@ -259,7 +258,6 @@ public class HAC4ProDeviceDataReader extends TourbookDevice {
 
    @Override
    public void processDeviceData(final String importFilePath,
-                                 final DeviceData deviceData,
                                  final Map<Long, TourData> alreadyImportedTours,
                                  final Map<Long, TourData> newlyImportedTours,
                                  final ImportState_File importState_File,
@@ -596,13 +594,6 @@ public class HAC4ProDeviceDataReader extends TourbookDevice {
                e1.printStackTrace();
             }
          }
-      }
-
-      if (importState_File.isFileImportedWithValidData) {
-
-         deviceData.transferYear = (short) fileDate.get(Calendar.YEAR);
-         deviceData.transferMonth = (short) (fileDate.get(Calendar.MONTH) + 1);
-         deviceData.transferDay = (short) fileDate.get(Calendar.DAY_OF_MONTH);
       }
    }
 

@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2005, 2025 Wolfgang Schramm, Markus Stipp
+ * Copyright (C) 2005, 2026 Wolfgang Schramm, Markus Stipp
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -35,7 +35,6 @@ import net.tourbook.data.DataUtil;
 import net.tourbook.data.TimeData;
 import net.tourbook.data.TourData;
 import net.tourbook.data.TourType;
-import net.tourbook.importdata.DeviceData;
 import net.tourbook.importdata.ImportState_File;
 import net.tourbook.importdata.ImportState_Process;
 import net.tourbook.importdata.SerialParameters;
@@ -160,7 +159,6 @@ public class CM4XXMDeviceReader extends TourbookDevice {
 
    @Override
    public void processDeviceData(final String importFilePath,
-                                 final DeviceData deviceData,
                                  final Map<Long, TourData> alreadyImportedTours,
                                  final Map<Long, TourData> newlyImportedTours,
                                  final ImportState_File importState_File,
@@ -534,10 +532,6 @@ public class CM4XXMDeviceReader extends TourbookDevice {
       } catch (final Exception e) {
          e.printStackTrace();
       }
-
-      deviceData.transferYear = cm4xxmDeviceData.transferYear;
-      deviceData.transferMonth = cm4xxmDeviceData.transferMonth;
-      deviceData.transferDay = cm4xxmDeviceData.transferDay;
 
       importState_File.isFileImportedWithValidData = true;
    }

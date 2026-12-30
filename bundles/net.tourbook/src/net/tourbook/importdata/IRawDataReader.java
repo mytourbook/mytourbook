@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2005, 2021 Wolfgang Schramm and Contributors
+ * Copyright (C) 2005, 2026 Wolfgang Schramm and Contributors
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -52,7 +52,6 @@ public interface IRawDataReader {
     *           Different IN/OUT states for the whole import process
     */
    public void processDeviceData(final String importFilePath,
-                                 final DeviceData deviceData,
                                  final Map<Long, TourData> alreadyImportedTours,
                                  final Map<Long, TourData> newlyImportedTours,
                                  final ImportState_File importState_File,
@@ -63,6 +62,7 @@ public interface IRawDataReader {
     *
     * @param importFilePath
     *           file name for the file which is validated
+    *
     * @return return <code>true</code> when the file has the format for this device reader
     */
    public boolean validateRawData(String importFilePath);

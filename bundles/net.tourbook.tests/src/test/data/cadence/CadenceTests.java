@@ -71,7 +71,6 @@ public class CadenceTests {
       final String importFileAbsolutePath = FilesUtils.getAbsoluteFilePath(importFilePath);
 
       garminDeviceDataReader.processDeviceData(importFileAbsolutePath,
-            null,
             new HashMap<>(),
             newlyImportedTours,
             new ImportState_File(),
@@ -101,7 +100,6 @@ public class CadenceTests {
       final String importFileAbsolutePath = FilesUtils.getAbsoluteFilePath(importFilePath);
 
       garminDeviceDataReader.processDeviceData(importFileAbsolutePath,
-            null,
             new HashMap<>(),
             newlyImportedTours,
             new ImportState_File(),

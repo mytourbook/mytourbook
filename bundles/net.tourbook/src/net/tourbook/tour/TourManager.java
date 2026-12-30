@@ -311,27 +311,27 @@ public class TourManager {
     * Contains the instance of the {@link TourDataEditorView} or <code>null</code> when this part is
     * not opened
     */
-   private static TourDataEditorView       _tourDataEditor;
+   private static volatile TourDataEditorView _tourDataEditor;
    //
    /**
     * Contains the instance of the {@link TourChartView} or <code>null</code> when this part is
     * not opened
     */
-   private static TourChartView            _tourChartView;
+   private static TourChartView               _tourChartView;
    //
-   private static LabelProviderMMSS        _labelProviderMMSS = new LabelProviderMMSS();
-   private static LabelProviderInt         _labelProviderInt  = new LabelProviderInt();
+   private static LabelProviderMMSS           _labelProviderMMSS = new LabelProviderMMSS();
+   private static LabelProviderInt            _labelProviderInt  = new LabelProviderInt();
    //
-   private static volatile TourData        _joined_TourData;
-   private static int                      _joined_TourIds_Hash;
-   private static volatile List<TourData>  _allLoaded_TourData;
-   private static int                      _allLoaded_TourData_Hash;
-   private static long                     _allLoaded_TourData_Key;
-   private static int                      _allLoaded_TourIds_Hash;
+   private static volatile TourData           _joined_TourData;
+   private static int                         _joined_TourIds_Hash;
+   private static volatile List<TourData>     _allLoaded_TourData;
+   private static int                         _allLoaded_TourData_Hash;
+   private static long                        _allLoaded_TourData_Key;
+   private static int                         _allLoaded_TourIds_Hash;
    //
-   private static CountDownLatch           _loadingTour_CountDownLatch;
-   private static ThreadPoolExecutor       _loadingTour_Executor;
-   private static ArrayBlockingQueue<Long> _loadingTour_Queue = new ArrayBlockingQueue<>(Util.NUMBER_OF_PROCESSORS);
+   private static CountDownLatch              _loadingTour_CountDownLatch;
+   private static ThreadPoolExecutor          _loadingTour_Executor;
+   private static ArrayBlockingQueue<Long>    _loadingTour_Queue = new ArrayBlockingQueue<>(Util.NUMBER_OF_PROCESSORS);
    //
    static {
 
@@ -2349,6 +2349,8 @@ public class TourManager {
          ++tourIndex[0];
       }
 
+      final boolean[] isCanceled = { false };
+
       if (isLongDuration && tourIndex[0] < numTourIds) {
 
          try {
@@ -2380,11 +2382,14 @@ public class TourManager {
 
                      if (monitor.isCanceled()) {
 
+                        isCanceled[0] = true;
+
                         /*
-                         * Count down all, that the loading task can finish but process loaded tours
+                         * Count down only the remaining unsubmitted tours so active workers finish
+                         * cleanly
                          */
-                        long numCounts = _loadingTour_CountDownLatch.getCount();
-                        while (numCounts-- > 0) {
+                        int numRemainingTours = numTourIds - tourIndex[0];
+                        while (numRemainingTours-- > 0) {
                            _loadingTour_CountDownLatch.countDown();
                         }
 
@@ -2440,18 +2445,22 @@ public class TourManager {
              */
             new ProgressMonitorDialog(TourbookPlugin.getAppShell()).run(true, true, runnable);
 
-         } catch (final InvocationTargetException | InterruptedException e) {
+         } catch (final InterruptedException e) {
             StatusUtil.showStatus(e);
             Thread.currentThread().interrupt();
+         } catch (final InvocationTargetException e) {
+            StatusUtil.showStatus(e);
          }
       }
 
-      _allLoaded_TourIds_Hash = allTourIds.hashCode();
-      _allLoaded_TourData = allTourData;
-      _allLoaded_TourData_Hash = allTourData.hashCode();
-      _allLoaded_TourData_Key = newOverlayKey.get();
+      if (!isCanceled[0]) {
+         _allLoaded_TourIds_Hash = allTourIds.hashCode();
+         _allLoaded_TourData = new ArrayList<>(allTourData);
+         _allLoaded_TourData_Hash = allTourData.hashCode();
+         _allLoaded_TourData_Key = newOverlayKey.get();
+      }
 
-      return _allLoaded_TourData_Key;
+      return newOverlayKey.get();
    }
 
    private static void loadTourData_Concurrent(final Long tourId,
@@ -2464,20 +2473,22 @@ public class TourManager {
       try {
 
          // put tour ID (queue item) into the queue AND wait when it is full
-
          _loadingTour_Queue.put(tourId);
 
       } catch (final InterruptedException e) {
 
          StatusUtil.log(e);
          Thread.currentThread().interrupt();
+
+         _loadingTour_CountDownLatch.countDown();
+         return;
       }
 
       _loadingTour_Executor.submit(() -> {
 
          try {
 
-            // get last added item
+            // get next item from the queue
             final Long queueItem_TourId = _loadingTour_Queue.poll();
 
             if (queueItem_TourId != null) {
@@ -3222,10 +3233,14 @@ public class TourManager {
 
             new ProgressMonitorDialog(TourbookPlugin.getAppShell()).run(true, true, runnable);
 
-         } catch (InvocationTargetException | InterruptedException e) {
+         } catch (final InterruptedException e) {
 
             TourLogManager.log_EXCEPTION_WithStacktrace(e);
             Thread.currentThread().interrupt();
+
+         } catch (final InvocationTargetException e) {
+
+            TourLogManager.log_EXCEPTION_WithStacktrace(e);
          }
       }
 
@@ -3393,9 +3408,14 @@ public class TourManager {
 
             new ProgressMonitorDialog(TourbookPlugin.getAppShell()).run(true, false, saveRunnable);
 
-         } catch (final InvocationTargetException | InterruptedException e) {
+         } catch (final InterruptedException e) {
+            
             StatusUtil.showStatus(e);
             Thread.currentThread().interrupt();
+            
+         } catch (final InvocationTargetException e) {
+            
+            StatusUtil.showStatus(e);
          }
       }
 
@@ -3442,7 +3462,6 @@ public class TourManager {
 
       final TourDataEditorView tourDataEditor = _tourDataEditor;
       if (tourDataEditor != null) {
-
          final TourData tourDataInEditor = tourDataEditor.getTourData();
 
          try {
@@ -3468,7 +3487,6 @@ public class TourManager {
                 * the changes are not visible
                 */
                openTourEditor(false);
-
             } else {
 
                /*
@@ -3483,13 +3501,11 @@ public class TourManager {
                tourDataEditorSavedTour[0] = savedTour;
             }
 
-            /*
-             * update UI in the tour data editor with the modified tour data
-             */
-            tourDataEditor.updateUI(savedTour);
+            // Minimal fix: wrap updateUI in syncExec
+            final TourData finalSavedTour = savedTour;
+            Display.getDefault().syncExec(() -> tourDataEditor.updateUI(finalSavedTour));
 
             doFireChangeEvent[0] = true;
-
          } else {
 
             // tour is not in the tour editor
@@ -3507,12 +3523,10 @@ public class TourManager {
 
          // save the tour
          savedTour = TourDatabase.saveTour(tourData, true);
-
          doFireChangeEvent[0] = true;
       }
 
       if (savedTour != null) {
-
          savedTours.add(savedTour);
 
          /*
@@ -4134,10 +4148,11 @@ public class TourManager {
                if (monitor.isCanceled()) {
 
                   /*
-                   * Count down all, that the loading task can finish but process loaded tours
+                   * Count down only the remaining unsubmitted tours so active workers finish
+                   * cleanly
                    */
-                  long numCounts = _tourUpdate_CountDownLatch.getCount();
-                  while (numCounts-- > 0) {
+                  int numRemainingTours = numAllTourIds - numWorked;
+                  while (numRemainingTours-- > 0) {
                      _tourUpdate_CountDownLatch.countDown();
                   }
 
@@ -4185,10 +4200,14 @@ public class TourManager {
 
          new ProgressMonitorDialog(TourbookPlugin.getAppShell()).run(true, true, runnable);
 
-      } catch (InvocationTargetException | InterruptedException e) {
+      } catch (final InterruptedException e) {
 
          TourLogManager.log_EXCEPTION_WithStacktrace(e);
          Thread.currentThread().interrupt();
+
+      } catch (final InvocationTargetException e) {
+
+         TourLogManager.log_EXCEPTION_WithStacktrace(e);
       }
    }
 
@@ -4215,20 +4234,22 @@ public class TourManager {
       try {
 
          // put tour ID (queue item) into the queue AND wait when it is full
-
          _tourUpdate_Queue.put(tourId);
 
       } catch (final InterruptedException e) {
 
          StatusUtil.log(e);
          Thread.currentThread().interrupt();
+
+         _tourUpdate_CountDownLatch.countDown();
+         return;
       }
 
       _tourUpdate_Executor.submit(() -> {
 
          try {
 
-            // get last added item
+            // get next item from the queue
             final Long queueItem_TourId = _tourUpdate_Queue.poll();
 
             if (queueItem_TourId == null) {

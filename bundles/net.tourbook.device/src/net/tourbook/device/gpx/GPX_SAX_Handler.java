@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2005, 2025 Wolfgang Schramm and Contributors
+ * Copyright (C) 2005, 2026 Wolfgang Schramm and Contributors
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -37,7 +37,6 @@ import net.tourbook.data.TourWayPoint;
 import net.tourbook.database.TourDatabase;
 import net.tourbook.device.Activator;
 import net.tourbook.device.IPreferences;
-import net.tourbook.importdata.DeviceData;
 import net.tourbook.importdata.ImportState_File;
 import net.tourbook.importdata.ImportState_Process;
 import net.tourbook.importdata.RawDataManager;
@@ -345,7 +344,6 @@ public class GPX_SAX_Handler extends DefaultHandler {
    }
 
    public GPX_SAX_Handler(final String importFileName,
-                          final DeviceData deviceData,
                           final Map<Long, TourData> alreadyImportedTours,
                           final Map<Long, TourData> newlyImportedTours,
                           final ImportState_File importState_File,

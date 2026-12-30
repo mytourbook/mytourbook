@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2005, 2021 Wolfgang Schramm and Contributors
+ * Copyright (C) 2005, 2026 Wolfgang Schramm and Contributors
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -30,7 +30,6 @@ import net.tourbook.common.time.TimeTools;
 import net.tourbook.common.util.StatusUtil;
 import net.tourbook.data.TimeData;
 import net.tourbook.data.TourData;
-import net.tourbook.importdata.DeviceData;
 import net.tourbook.importdata.ImportState_File;
 import net.tourbook.importdata.ImportState_Process;
 import net.tourbook.importdata.SerialParameters;
@@ -64,6 +63,7 @@ public class CiclotourTextDataReader extends TourbookDevice {
     *
     * @param file
     *           The file from which the name should be derived.
+    *
     * @return A Date object that has its calendar information set correctly, but not its time
     *         information.
     */
@@ -123,6 +123,7 @@ public class CiclotourTextDataReader extends TourbookDevice {
     *
     * @param cal
     *           A Calendar object
+    *
     * @return The equivalent of the time in seconds
     */
    private int getSeconds(final Calendar cal) {
@@ -142,7 +143,6 @@ public class CiclotourTextDataReader extends TourbookDevice {
 
    @Override
    public void processDeviceData(final String importFilePath,
-                                 final DeviceData deviceData,
                                  final Map<Long, TourData> alreadyImportedTours,
                                  final Map<Long, TourData> newlyImportedTours,
                                  final ImportState_File importState_File,
@@ -287,6 +287,7 @@ public class CiclotourTextDataReader extends TourbookDevice {
     * Checks the presence of the header information written by the CicloTour text export function.
     *
     * @see net.tourbook.importdata.IRawDataReader#validateRawData(java.lang.String)
+    *
     * @return <code>true</code> if the file appears to be a valid CicloTour Text file, otherwise
     *         <code>false</code>.
     */
