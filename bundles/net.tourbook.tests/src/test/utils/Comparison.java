@@ -219,15 +219,26 @@ public class Comparison {
             "-jar", //$NON-NLS-1$
             fitCsvToolFilePath,
             fileToConvert.getAbsolutePath());
+
+      // Prevents the subprocess from hanging if stdout/stderr buffers fill up
+      processBuilder.redirectErrorStream(true);
+      processBuilder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+
       try {
          final Process process = processBuilder.start();
-         process.waitFor();
+         final int exitCode = process.waitFor();
 
-      } catch (final IOException | InterruptedException e) {
+         if (exitCode != 0) {
+            StatusUtil.logError("FitCSVTool failed with exit code: " + exitCode); //$NON-NLS-1$
+         }
+      } catch (final InterruptedException e) {
          Thread.currentThread().interrupt();
+         StatusUtil.log(e);
+      } catch (final IOException e) {
          StatusUtil.log(e);
       }
    }
+
 
    private static String convertTourDataToJson(final TourData tourData) {
 

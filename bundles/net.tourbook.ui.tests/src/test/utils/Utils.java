@@ -22,12 +22,12 @@ import com.pgssoft.httpclient.HttpClientMock;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.GregorianCalendar;
 
@@ -413,18 +413,29 @@ public class Utils {
 
    public static boolean isUrlReachable(final String url) {
 
-      final HttpRequest request = HttpRequest.newBuilder()
-            .GET()
-            .uri(URI.create(url))
-            .build();
+      if (url == null || url.isBlank()) {
+         return false;
+      }
 
       try {
-         final HttpResponse<String> response = OAuth2Utils.httpClient.send(request, BodyHandlers.ofString());
+         final HttpRequest request = HttpRequest.newBuilder()
+               .method("HEAD", HttpRequest.BodyPublishers.noBody()) //$NON-NLS-1$
+               .uri(URI.create(url))
+               .timeout(Duration.ofSeconds(5))
+               .build();
 
-         return response.statusCode() == HttpURLConnection.HTTP_OK;
-      } catch (IOException | InterruptedException e) {
-         StatusUtil.log(e);
+         final HttpResponse<Void> response = OAuth2Utils.httpClient.send(
+               request,
+               BodyHandlers.discarding());
+
+         final int statusCode = response.statusCode();
+         return statusCode >= 200 && statusCode < 400;
+
+      } catch (final InterruptedException e) {
          Thread.currentThread().interrupt();
+         StatusUtil.log(e);
+      } catch (final IOException | IllegalArgumentException e) {
+         StatusUtil.log(e);
       }
 
       return false;
