@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2022, 2025 Frédéric Bard
+ * Copyright (C) 2022, 2026 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -47,6 +47,7 @@ import org.eclipse.swtbot.swt.finder.widgets.SWTBotCombo;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotMenu;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotToolbarButton;
+import org.eclipse.swtbot.swt.finder.widgets.SWTBotTree;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotTreeItem;
 
 public class Utils {
@@ -184,8 +185,10 @@ public class Utils {
       String[] totalSummary = allItems[allItems.length - 1].getText().split(UI.SPACE3);
       final int initialTotalValue = Integer.parseInt(totalSummary[1]);
 
-      tour.contextMenu(Messages.Tour_Book_Action_delete_selected_tours_menu).menu(Messages.Tour_Book_Action_delete_selected_tours_menu).menu(
-            Messages.Tour_Book_Action_delete_selected_tours).click();
+      tour.contextMenu(Messages.Tour_Book_Action_delete_selected_tours_menu)
+            .menu(Messages.Tour_Book_Action_delete_selected_tours_menu)
+            .menu(Messages.Tour_Book_Action_delete_selected_tours)
+            .click();
       Utils.clickOkButton(bot);
       Utils.clickOkButton(bot);
 
@@ -253,8 +256,20 @@ public class Utils {
       // Set a different date than today's date
       bot.dateTime(0).setDate(tourStartTimeCalendar.getTime());
 
-      //Save the tour
-      bot.toolbarButtonWithTooltip(Utils.SAVE_MODIFIED_TOUR).click();
+      // Save the tour and wait until saving finishes (save button becomes disabled)
+      final SWTBotToolbarButton saveButton = bot.toolbarButtonWithTooltip(Utils.SAVE_MODIFIED_TOUR);
+      saveButton.click();
+      bot.waitUntil(new org.eclipse.swtbot.swt.finder.waits.DefaultCondition() {
+         @Override
+         public String getFailureMessage() {
+            return "Save button did not become disabled after saving tour"; //$NON-NLS-1$
+         }
+
+         @Override
+         public boolean test() throws Exception {
+            return !saveButton.isEnabled();
+         }
+      }, 10000);
 
       tour = selectDuplicatedTour(bot);
       assertNotNull(tour);
@@ -473,9 +488,18 @@ public class Utils {
 
       showTourBookView(bot);
 
+      final SWTBotTree tree = bot.tree();
+
       // Get a tour that can be duplicated
-      final SWTBotTreeItem tour = bot.tree().getTreeItem("2009   1").expand() //$NON-NLS-1$
-            .getNode("Jan   1").expand().select().getNode("1").select(); //$NON-NLS-1$ //$NON-NLS-2$
+      final SWTBotTreeItem tour = tree
+            .getTreeItem("2009   1") //$NON-NLS-1$
+            .expand()
+            .getNode("Jan   1") //$NON-NLS-1$
+            .expand()
+//          .select()
+            .getNode("1") //$NON-NLS-1$
+            .select();
+
       assertNotNull(tour);
 
       return tour;

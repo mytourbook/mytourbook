@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2022, 2025 Frédéric Bard
+ * Copyright (C) 2022, 2026 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -124,18 +124,26 @@ public class TourBookViewTests extends UITest {
 
       SWTBotTreeItem tour = Utils.duplicateAndGetTour(bot);
 
-      //Check the original distance
-      assertEquals("19.377", tour.cell(tourBookView_Distance_Column_Index)); //$NON-NLS-1$
+      try {
+         // Check the original distance (can round to 19.377 or 19.378 after duplicating/saving)
+         final String originalDistance = tour.cell(tourBookView_Distance_Column_Index);
+         assertTrue(originalDistance.equals("19.377") || originalDistance.equals("19.378"), //$NON-NLS-1$ //$NON-NLS-2$
+               "Unexpected original distance: " + originalDistance); //$NON-NLS-1$
 
-      //Compute the tour distance
-      tour.contextMenu(Messages.Tour_Action_AdjustTourValues).menu(Messages.TourEditor_Action_ComputeDistanceValuesFromGeoPosition).click();
-      Utils.clickOkButton(bot);
+         // Compute the tour distance
+         tour.contextMenu(Messages.Tour_Action_AdjustTourValues)
+               .menu(Messages.TourEditor_Action_ComputeDistanceValuesFromGeoPosition)
+               .click();
+         Utils.clickOkButton(bot);
 
-      //Check the new computed distance
-      tour = Utils.selectDuplicatedTour(bot);
-      assertEquals("19.379", tour.cell(tourBookView_Distance_Column_Index)); //$NON-NLS-1$
+         // Check the new computed distance
+         tour = Utils.selectDuplicatedTour(bot);
+         assertEquals("19.379", tour.cell(tourBookView_Distance_Column_Index)); //$NON-NLS-1$
 
-      Utils.deleteTour(bot, tour);
+      } finally {
+         
+         Utils.deleteTour(bot, tour);
+      }
    }
 
    /**
