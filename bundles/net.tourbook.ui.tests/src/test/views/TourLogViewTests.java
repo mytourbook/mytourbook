@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2023 Frédéric Bard
+ * Copyright (C) 2023, 2027 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -32,23 +32,28 @@ public class TourLogViewTests extends UITest {
       //Opening the tour log view
       final SWTBotView tourLogView = Utils.showTourLogView(bot);
 
-      SWTBotTreeItem tour = Utils.getTour(bot);
+      try {
 
-      triggerTourAction(tour);
+         SWTBotTreeItem tour = Utils.getTour(bot);
 
-      //Switching to a different layout
-      bot.toolbarButtonWithTooltip(Messages.Tour_Log_Action_TourLogLayout_Tooltip).click();
+         triggerTourAction(tour);
 
-      tour = Utils.getTour(bot);
-      triggerTourAction(tour);
+         // Switching to a different layout
+         bot.toolbarButtonWithTooltip(Messages.Tour_Log_Action_TourLogLayout_Tooltip).click();
 
-      //Clearing the log view
-      bot.toolbarButtonWithTooltip(Messages.Tour_Log_Action_Clear_Tooltip).click();
+         tour = Utils.getTour(bot);
+         triggerTourAction(tour);
 
-      //Reverting to the original layout
-      bot.toolbarButtonWithTooltip(Messages.Tour_Log_Action_TourLogLayout_Tooltip).click();
+         // Clearing the log view
+         bot.toolbarButtonWithTooltip(Messages.Tour_Log_Action_Clear_Tooltip).click();
 
-      tourLogView.close();
+         // Reverting to the original layout
+         bot.toolbarButtonWithTooltip(Messages.Tour_Log_Action_TourLogLayout_Tooltip).click();
+
+      } finally {
+
+         tourLogView.close();
+      }
    }
 
    //Triggering an action to display an entry in the log view

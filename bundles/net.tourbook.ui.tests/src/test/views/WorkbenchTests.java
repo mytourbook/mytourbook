@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2022, 2024 Frédéric Bard
+ * Copyright (C) 2022, 2027 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -17,7 +17,7 @@ package views;
 
 import org.eclipse.swtbot.eclipse.finder.widgets.SWTBotView;
 import org.eclipse.swtbot.swt.finder.utils.SWTBotPreferences;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
@@ -32,8 +32,8 @@ public class WorkbenchTests extends UITest {
    public static final String PHOTO            = "5. Photo";            //$NON-NLS-1$
    public static final String SYSTEM           = "99. System";          //$NON-NLS-1$
 
-   @BeforeClass
-   public static void beforeClass() {
+   @BeforeAll
+   public static void beforeAll() {
 
       SWTBotPreferences.TIMEOUT = 10000;
    }
@@ -160,7 +160,7 @@ public class WorkbenchTests extends UITest {
 
       bot.sleep(3000);
 
-      //Close the opened views
+      // Close the opened views
       tourChartSmoothingView.close();
       statisticValuesView.close();
       trainingView.close();

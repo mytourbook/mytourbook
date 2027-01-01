@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2022, 2026 Frédéric Bard
+ * Copyright (C) 2022, 2027 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -21,6 +21,8 @@ import net.tourbook.application.TourbookPlugin;
 import org.eclipse.swtbot.eclipse.finder.SWTWorkbenchBot;
 import org.eclipse.swtbot.eclipse.finder.widgets.SWTBotView;
 import org.eclipse.swtbot.swt.finder.utils.SWTBotPreferences;
+import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
+import org.junit.jupiter.api.BeforeEach;
 
 public abstract class UITest {
 
@@ -37,9 +39,27 @@ public abstract class UITest {
    protected static int             tourBookView_PausedTime_Column_Index    = 18;
 
    {
-      PluginProperties.getInstance().populate(TourbookPlugin
-            .getBundleContext().getBundle());
+      PluginProperties.getInstance().populate(TourbookPlugin.getBundleContext().getBundle());
 
       SWTBotPreferences.KEYBOARD_LAYOUT = "EN_US"; //$NON-NLS-1$
    }
+
+   @BeforeEach
+   void resetWorkbenchBeforeEachTest() {
+
+      final SWTBotShell activeShell = bot.activeShell();
+
+      if (activeShell != null && activeShell.isOpen() && !activeShell.getText().contains("MyTourbook")) { //$NON-NLS-1$
+         activeShell.close();
+      }
+
+      for (final SWTBotShell shell : bot.shells()) {
+
+         if (shell.isOpen() && shell.getText().contains("MyTourbook")) { //$NON-NLS-1$
+            shell.activate();
+            break;
+         }
+      }
+   }
+
 }

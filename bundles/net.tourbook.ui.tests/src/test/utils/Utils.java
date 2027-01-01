@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2022, 2026 Frédéric Bard
+ * Copyright (C) 2022, 2027 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -569,6 +569,7 @@ public class Utils {
       final SWTBotView view = bot.viewByTitle(viewName);
       assertNotNull(view);
       view.show();
+      view.setFocus();
 
       return view;
    }

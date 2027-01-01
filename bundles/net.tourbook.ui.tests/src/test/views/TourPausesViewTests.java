@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2022, 2023 Frédéric Bard
+ * Copyright (C) 2022, 2027 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -45,6 +45,7 @@ public class TourPausesViewTests extends UITest {
       // act
 
       // Triggering the deletion but not acting yet
+      pausesViewTable.setFocus();
       pausesViewTable.pressShortcut(KeyStroke.getInstance(0, SWT.DEL));
       bot.sleep(1000);
       Utils.clickNoButton(bot);

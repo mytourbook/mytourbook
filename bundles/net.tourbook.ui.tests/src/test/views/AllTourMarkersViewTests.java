@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2023, 2024 Frédéric Bard
+ * Copyright (C) 2023, 2027 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -50,29 +50,35 @@ public class AllTourMarkersViewTests extends UITest {
 
       allTourMarkersView.show();
 
-      // Assert that there are 2 more markers
-      initialTableRowCount = initialTableRowCount + 2;
-      assertEquals(initialTableRowCount, allTourMarkersViewTable.rowCount());
+      try {
 
-      // Act: Delete the 2 markers
-      int rowIndex = allTourMarkersViewTable.searchText("1/1/09"); //$NON-NLS-1$
-      assertTrue(rowIndex != -1);
-      allTourMarkersViewTable.select(rowIndex);
-      allTourMarkersViewTable.contextMenu(Messages.App_Action_DeleteTourMarker).click();
-      Utils.clickYesButton(bot);
+         // Assert that there are 2 more markers
+         initialTableRowCount = initialTableRowCount + 2;
+         assertEquals(initialTableRowCount, allTourMarkersViewTable.rowCount());
 
-      rowIndex = allTourMarkersViewTable.searchText("1/1/09"); //$NON-NLS-1$
-      assertTrue(rowIndex != -1);
-      allTourMarkersViewTable.select(rowIndex);
-      allTourMarkersViewTable.pressShortcut(KeyStroke.getInstance(0, SWT.DEL));
-      bot.sleep(1000);
-      Utils.clickYesButton(bot);
+         // Act: Delete the 2 markers
+         int rowIndex = allTourMarkersViewTable.searchText("1/1/09"); //$NON-NLS-1$
+         assertTrue(rowIndex != -1);
+         allTourMarkersViewTable.select(rowIndex);
+         allTourMarkersViewTable.contextMenu(Messages.App_Action_DeleteTourMarker).click();
+         Utils.clickYesButton(bot);
 
-      // Make sure that the table contains 2 less marker
-      assertEquals(initialTableRowCount - 2, allTourMarkersViewTable.rowCount());
+         rowIndex = allTourMarkersViewTable.searchText("1/1/09"); //$NON-NLS-1$
+         assertTrue(rowIndex != -1);
+         allTourMarkersViewTable.select(rowIndex);
+         allTourMarkersViewTable.setFocus();
+         allTourMarkersViewTable.pressShortcut(KeyStroke.getInstance(0, SWT.DEL));
+         bot.sleep(1000);
+         Utils.clickYesButton(bot);
 
-      final SWTBotTreeItem tour = Utils.selectDuplicatedTour(bot);
-      Utils.deleteTour(bot, tour);
+         // Make sure that the table contains 2 less marker
+         assertEquals(initialTableRowCount - 2, allTourMarkersViewTable.rowCount());
+
+      } finally {
+         
+         final SWTBotTreeItem tour = Utils.selectDuplicatedTour(bot);
+         Utils.deleteTour(bot, tour);
+      }
    }
 
 }
