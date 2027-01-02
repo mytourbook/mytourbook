@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2020, 2026 Wolfgang Schramm and Contributors
+ * Copyright (C) 2020, 2027 Wolfgang Schramm and Contributors
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -1061,7 +1061,7 @@ public class NatTable_DataLoader {
       case TableColumnFactory.TIME__DEVICE_RECORDED_TIME_ID:         return "tourDeviceTime_Recorded";         //$NON-NLS-1$
       case TableColumnFactory.TIME__DEVICE_PAUSED_TIME_ID:           return "tourDeviceTime_Paused";           //$NON-NLS-1$
       case TableColumnFactory.TIME__COMPUTED_MOVING_TIME_ID:         return "tourComputedTime_Moving";         //$NON-NLS-1$
-      case TableColumnFactory.TIME__COMPUTED_BREAK_TIME_ID:          return "(tourDeviceTime_Elapsed - tourComputedTime_Moving)"; //$NON-NLS-1$
+      case TableColumnFactory.TIME__COMPUTED_BREAK_TIME_ID:          return TableColumnFactory.TIME__COMPUTED_BREAK_TIME_ID;
       case TableColumnFactory.TIME__COMPUTED_BREAK_TIME_RELATIVE_ID: return FIELD_WITHOUT_SORTING;
 
       case TableColumnFactory.TIME_TIME_ZONE_ID:                     return "TimeZoneId";                      //$NON-NLS-1$
@@ -1076,8 +1076,8 @@ public class NatTable_DataLoader {
        * TOUR
        */
       case TableColumnFactory.TOUR_DESCRIPTION_ID:                   return "TourDescription";                             //$NON-NLS-1$
-      case TableColumnFactory.TOUR_LOCATION_START_ID:                return "COALESCE(tourStartPlace, '')";                //$NON-NLS-1$
-      case TableColumnFactory.TOUR_LOCATION_END_ID:                  return "COALESCE(tourEndPlace, '')";                  //$NON-NLS-1$
+      case TableColumnFactory.TOUR_LOCATION_START_ID:                return TableColumnFactory.TOUR_LOCATION_START_ID;
+      case TableColumnFactory.TOUR_LOCATION_END_ID:                  return TableColumnFactory.TOUR_LOCATION_END_ID;
       case TableColumnFactory.TOUR_LOCATION_ID_START_ID:             return "tourLocationStart_LocationID";                //$NON-NLS-1$
       case TableColumnFactory.TOUR_LOCATION_ID_END_ID:               return "tourLocationEnd_LocationID";                  //$NON-NLS-1$
       case TableColumnFactory.TOUR_NUM_MARKERS_ID:                   return FIELD_WITHOUT_SORTING;
@@ -1104,9 +1104,9 @@ public class NatTable_DataLoader {
        */
       case TableColumnFactory.WEATHER_AIR_QUALITY_ID:                return "weather_AirQuality";                                   //$NON-NLS-1$
       case TableColumnFactory.WEATHER_CLOUDS_ID:                     return "weather_Clouds";   // an icon is displayed             //$NON-NLS-1$
-      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_ID:            return "(CAST(weather_Temperature_Average AS DOUBLE PRECISION) / temperatureScale)"; //$NON-NLS-1$
+      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_ID:            return TableColumnFactory.WEATHER_TEMPERATURE_AVG_ID;
+      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_DEVICE_ID:     return TableColumnFactory.WEATHER_TEMPERATURE_AVG_DEVICE_ID;
       case TableColumnFactory.WEATHER_TEMPERATURE_AVG_COMBINED_ID:   return FIELD_WITHOUT_SORTING;
-      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_DEVICE_ID:     return "(CAST(weather_Temperature_Average_Device AS DOUBLE PRECISION) / temperatureScale)"; //$NON-NLS-1$
       case TableColumnFactory.WEATHER_TEMPERATURE_MIN_ID:            return "weather_Temperature_Min";                              //$NON-NLS-1$
       case TableColumnFactory.WEATHER_TEMPERATURE_MIN_COMBINED_ID:   return FIELD_WITHOUT_SORTING;
       case TableColumnFactory.WEATHER_TEMPERATURE_MIN_DEVICE_ID:     return "weather_Temperature_Min_Device";                       //$NON-NLS-1$
@@ -1159,10 +1159,27 @@ public class NatTable_DataLoader {
       switch (sortColumnId) {
 
       /*
+       * TIME
+       */
+      case TableColumnFactory.TIME__COMPUTED_BREAK_TIME_ID:       return "(tourDeviceTime_Elapsed - tourComputedTime_Moving) AS " + TableColumnFactory.TIME__COMPUTED_BREAK_TIME_ID; //$NON-NLS-1$
+
+      /*
        * MOTION
        */
-      case TableColumnFactory.MOTION_AVG_PACE_ID:     return sortByAvgPace    + " AS " + TableColumnFactory.MOTION_AVG_PACE_ID; //$NON-NLS-1$
-      case TableColumnFactory.MOTION_AVG_SPEED_ID:    return sortByAvgSpeed   + " AS " + TableColumnFactory.MOTION_AVG_SPEED_ID; //$NON-NLS-1$
+      case TableColumnFactory.MOTION_AVG_PACE_ID:                 return sortByAvgPace    + " AS " + TableColumnFactory.MOTION_AVG_PACE_ID; //$NON-NLS-1$
+      case TableColumnFactory.MOTION_AVG_SPEED_ID:                return sortByAvgSpeed   + " AS " + TableColumnFactory.MOTION_AVG_SPEED_ID; //$NON-NLS-1$
+
+      /*
+       * TOUR
+       */
+      case TableColumnFactory.TOUR_LOCATION_START_ID:             return "COALESCE(tourStartPlace, '')" + " AS " + TableColumnFactory.TOUR_LOCATION_START_ID;              //$NON-NLS-1$ //$NON-NLS-2$
+      case TableColumnFactory.TOUR_LOCATION_END_ID:               return "COALESCE(tourEndPlace, '')"   + " AS " + TableColumnFactory.TOUR_LOCATION_END_ID;                //$NON-NLS-1$ //$NON-NLS-2$
+
+      /*
+       * WEATHER
+       */
+      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_ID:         return "(CAST(weather_Temperature_Average AS DOUBLE PRECISION) / temperatureScale)"          + " AS " + TableColumnFactory.WEATHER_TEMPERATURE_AVG_ID;          //$NON-NLS-1$ //$NON-NLS-2$
+      case TableColumnFactory.WEATHER_TEMPERATURE_AVG_DEVICE_ID:  return "(CAST(weather_Temperature_Average_Device AS DOUBLE PRECISION) / temperatureScale)"   + " AS " + TableColumnFactory.WEATHER_TEMPERATURE_AVG_DEVICE_ID;   //$NON-NLS-1$ //$NON-NLS-2$
 
       }
 
