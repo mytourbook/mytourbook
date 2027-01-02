@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import net.tourbook.Messages;
@@ -33,9 +34,16 @@ import net.tourbook.common.util.FileUtils;
 import net.tourbook.common.util.StringUtils;
 import net.tourbook.tour.TourLogManager;
 
+import org.eclipse.core.runtime.ILogListener;
+import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.Platform;
 import org.eclipse.nebula.widgets.nattable.NatTable;
+import org.eclipse.nebula.widgets.nattable.layer.ILayer;
+import org.eclipse.nebula.widgets.nattable.sort.SortDirectionEnum;
+import org.eclipse.nebula.widgets.nattable.sort.command.SortColumnCommand;
 import org.eclipse.nebula.widgets.nattable.viewport.command.ShowColumnInViewportCommand;
 import org.eclipse.swtbot.nebula.nattable.finder.widgets.SWTBotNatTable;
+import org.eclipse.swtbot.swt.finder.finders.UIThreadRunnable;
 import org.eclipse.swtbot.swt.finder.waits.DefaultCondition;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotToolbarToggleButton;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotTreeItem;
@@ -219,35 +227,67 @@ public class TourBookViewTests extends UITest {
    @Test
    void testNatTable() {
 
-      //Activating the NatTable
+      // ensure to get all exceptions
+      final List<IStatus> allErrors = Collections.synchronizedList(new ArrayList<>());
+      final ILogListener logListener = (status, plugin) -> {
+         if (status.getSeverity() == IStatus.ERROR) {
+            allErrors.add(status);
+         }
+      };
+      Platform.addLogListener(logListener);
+
+      // Activating the NatTable
       bot.toolbarButtonWithTooltip(Messages.Tour_Book_Action_ToggleViewLayout_Tooltip).click();
       bot.toolbarButtonWithTooltip(Messages.Tour_Book_Action_ToggleViewLayout_Tooltip).click();
 
-      // NatTable is slow to appear so we wait a bit otherwise the test will fail
-      bot.sleep(3000);
+      try {
 
-      final SWTBotNatTable botNatTable = new SWTBotNatTable(
-            tourBookView.bot().widget(widgetOfType(NatTable.class)));
-      assertTrue(botNatTable.rowCount() > 0);
+         // NatTable is slow to appear so we wait a bit otherwise the test will fail
+         bot.sleep(3000);
 
-      assertTrue(StringUtils.hasContent(botNatTable.getCellDataValueByPosition(2, 4)));
+         final SWTBotNatTable botNatTable = new SWTBotNatTable(
+               tourBookView.bot().widget(widgetOfType(NatTable.class)));
+         assertTrue(botNatTable.rowCount() > 0);
+         assertTrue(StringUtils.hasContent(botNatTable.getCellDataValueByPosition(2, 4)));
 
-      final int numberVisibleColumns = 4;
-      int visibleColumnIndex = 1;
-      for (int columnIndex = 1; columnIndex < 92; ++columnIndex, ++visibleColumnIndex) {
+         final NatTable natTable = botNatTable.widget;
+         final ILayer bodyLayer = natTable.getUnderlyingLayerByPosition(1, 1);
 
-         if (visibleColumnIndex == numberVisibleColumns) {
+         for (int columnIndex = 0; columnIndex < 92; columnIndex++) {
 
-            // Scrolling the NatTable horizontally
-            botNatTable.widget.doCommand(new ShowColumnInViewportCommand(columnIndex + numberVisibleColumns));
-            visibleColumnIndex = 1;
+            final int colIdx = columnIndex;
+
+            UIThreadRunnable.syncExec(() -> {
+
+               // Scrolling the NatTable horizontally
+               bodyLayer.doCommand(new ShowColumnInViewportCommand(colIdx));
+
+               for (int pos = 1; pos < natTable.getColumnCount(); pos++) {
+                  
+                  if (natTable.getColumnIndexByPosition(pos) == colIdx) {
+
+                     // Trigger single-column ASC sort directly on the NatTable column position
+
+                     natTable.doCommand(new SortColumnCommand(natTable, pos, false, SortDirectionEnum.ASC));
+
+                     break;
+                  }
+               }
+            });
          }
 
-         botNatTable.click(1, visibleColumnIndex);
-      }
+         // Allow any in-flight background NatTable_DataLoader query to finish
+         bot.sleep(1000);
 
-      //Deactivating the NatTable
-      bot.toolbarButtonWithTooltip(Messages.Tour_Book_Action_ToggleViewLayout_Tooltip).click();
+         assertTrue(allErrors.isEmpty(), "Errors logged while sorting NatTable columns: " + allErrors); //$NON-NLS-1$
+
+      } finally {
+
+         Platform.removeLogListener(logListener);
+
+         // Deactivating the NatTable
+         bot.toolbarButtonWithTooltip(Messages.Tour_Book_Action_ToggleViewLayout_Tooltip).click();
+      }
    }
 
    @Test
