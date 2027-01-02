@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (C) 2022, 2026 Frédéric Bard
+ * Copyright (C) 2022, 2027 Frédéric Bard
  *
  * This program is free software; you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
 
 import net.tourbook.Messages;
@@ -35,6 +36,7 @@ import net.tourbook.tour.TourLogManager;
 import org.eclipse.nebula.widgets.nattable.NatTable;
 import org.eclipse.nebula.widgets.nattable.viewport.command.ShowColumnInViewportCommand;
 import org.eclipse.swtbot.nebula.nattable.finder.widgets.SWTBotNatTable;
+import org.eclipse.swtbot.swt.finder.waits.DefaultCondition;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotToolbarToggleButton;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotTreeItem;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +52,6 @@ public class TourBookViewTests extends UITest {
    void adjustTourValues_RetrieveWeatherData_OpenWeatherMap() {
 
       // Select OpenWeatherMap to make sure the air quality is retrieved
-
       Utils.openPreferences(bot);
       bot.tree().getTreeItem("Weather").select(); //$NON-NLS-1$
 
@@ -64,6 +65,9 @@ public class TourBookViewTests extends UITest {
       // Select a tour
       Utils.showTourBookView(bot);
       final SWTBotTreeItem tour = Utils.getTour(bot);
+
+      final int initialLogCount = TourLogManager.getLogs().size();
+
       tour.contextMenu(Messages.Tour_Action_AdjustTourValues)
             .menu(Messages.tour_editor_section_weather)
             .menu(Messages.Tour_Action_RetrieveWeatherData).click();
@@ -72,15 +76,40 @@ public class TourBookViewTests extends UITest {
       // the below caveat which can make the weather data retrieval tests fail:
       // "Your free instance will spin down with inactivity, which can delay requests
       // by 50 seconds or more"
-      bot.sleep(60000);
+      // Wait until the completion log entry (not just the header) is written
+      bot.waitUntil(new DefaultCondition() {
 
-      final List<?> logs = TourLogManager.getLogs();
-      assertTrue(logs.stream().map(log -> log.toString()).anyMatch(log -> log.contains(
-            "Data retrieved in ")));//$NON-NLS-1$
-      assertTrue(logs.stream().map(log -> log.toString()).anyMatch(log -> log.contains(
-            "1/31/2021, 7:15 AM:")));//$NON-NLS-1$
-      assertTrue(logs.stream().map(log -> log.toString()).anyMatch(log -> log.contains(
-            "air quality Fair")));//$NON-NLS-1$
+         @Override
+         public String getFailureMessage() {
+            return "Weather retrieval action did not finish"; //$NON-NLS-1$
+         }
+
+         @Override
+         public boolean test() throws Exception {
+
+            final List<?> logs = new ArrayList<>(TourLogManager.getLogs());
+
+            if (logs.size() <= initialLogCount) {
+               return false;
+            }
+
+            return logs.subList(initialLogCount, logs.size())
+                  .stream()
+                  .anyMatch(log -> log != null && log.toString().contains("Data retrieved in ")); //$NON-NLS-1$
+         }
+      }, 60_000, 1_000);
+
+      final List<?> logs = new ArrayList<>(TourLogManager.getLogs());
+
+      assertTrue(logs
+            .stream()
+            .map(log -> log.toString())
+            .anyMatch(log -> log.contains("1/31/2021, 7:15 AM:"))); //$NON-NLS-1$
+
+      assertTrue(logs
+            .stream()
+            .map(log -> log.toString())
+            .anyMatch(log -> log.contains("air quality Fair"))); //$NON-NLS-1$
    }
 
    @Test
@@ -141,7 +170,7 @@ public class TourBookViewTests extends UITest {
          assertEquals("19.379", tour.cell(tourBookView_Distance_Column_Index)); //$NON-NLS-1$
 
       } finally {
-         
+
          Utils.deleteTour(bot, tour);
       }
    }

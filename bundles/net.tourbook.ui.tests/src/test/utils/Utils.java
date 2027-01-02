@@ -202,8 +202,8 @@ public class Utils {
 
    public static void deleteTourWithPauses(final SWTWorkbenchBot bot) {
 
-      Utils.showTourBookView(bot);
-      final SWTBotTreeItem tour = bot.tree().getTreeItem("2016   2").expand() //$NON-NLS-1$
+      final SWTBotView tourBookView = showTourBookView(bot);
+      final SWTBotTreeItem tour = tourBookView.bot().tree().getTreeItem("2016   2").expand() //$NON-NLS-1$
             .getNode("Sep   1").expand().select().getNode("19").select(); //$NON-NLS-1$ //$NON-NLS-2$
       assertNotNull(tour);
 
@@ -213,8 +213,8 @@ public class Utils {
 
    public static void deleteTourWithSensors(final SWTWorkbenchBot bot) {
 
-      Utils.showTourBookView(bot);
-      final SWTBotTreeItem tour = bot.tree().getTreeItem("2022   2").expand() //$NON-NLS-1$
+      final SWTBotView tourBookView = showTourBookView(bot);
+      final SWTBotTreeItem tour = tourBookView.bot().tree().getTreeItem("2022   2").expand() //$NON-NLS-1$
             .getNode("Feb   2").expand().select().getNode("4").select(); //$NON-NLS-1$ //$NON-NLS-2$
       assertNotNull(tour);
 
@@ -317,14 +317,15 @@ public class Utils {
 
    public static SWTBotTreeItem getTour(final SWTWorkbenchBot bot) {
 
-      showTourBookView(bot);
+      final SWTBotView tourBookView = showTourBookView(bot);
 
-      final SWTBotTreeItem tour = bot.tree().getTreeItem("2021   2").expand() //$NON-NLS-1$
+      final SWTBotTreeItem tour = tourBookView.bot().tree().getTreeItem("2021   2").expand() //$NON-NLS-1$
             .getNode("Jan   2").expand().select().getNode("31").select(); //$NON-NLS-1$ //$NON-NLS-2$
       assertNotNull(tour);
 
       return tour;
    }
+
 
    public static SWTBotView getTourBlogView(final SWTWorkbenchBot bot) {
 
@@ -342,9 +343,9 @@ public class Utils {
 
       importTour(bot, "ParkCity.fitlogEx"); //$NON-NLS-1$
 
-      showTourBookView(bot);
+      final SWTBotView tourBookView = showTourBookView(bot);
 
-      final SWTBotTreeItem tour = bot.tree().getTreeItem("2016   2").expand() //$NON-NLS-1$
+      final SWTBotTreeItem tour = tourBookView.bot().tree().getTreeItem("2016   2").expand() //$NON-NLS-1$
             .getNode("Sep   1").expand().select().getNode("19").select(); //$NON-NLS-1$ //$NON-NLS-2$
       assertNotNull(tour);
 
@@ -356,9 +357,9 @@ public class Utils {
     */
    public static SWTBotTreeItem getTourWithSRTM(final SWTWorkbenchBot bot) {
 
-      showTourBookView(bot);
+      final SWTBotView tourBookView = showTourBookView(bot);
 
-      final SWTBotTreeItem tour = bot.tree().getTreeItem("2013   1").expand() //$NON-NLS-1$
+      final SWTBotTreeItem tour = tourBookView.bot().tree().getTreeItem("2013   1").expand() //$NON-NLS-1$
             .getNode("May   1").expand().select().getNode("18").select(); //$NON-NLS-1$ //$NON-NLS-2$
       assertNotNull(tour);
 
@@ -370,9 +371,9 @@ public class Utils {
     */
    public static SWTBotTreeItem getTourWithTags(final SWTWorkbenchBot bot) {
 
-      showTourBookView(bot);
+      final SWTBotView tourBookView = showTourBookView(bot);
 
-      final SWTBotTreeItem tour = bot.tree().getTreeItem("2015   1").expand() //$NON-NLS-1$
+      final SWTBotTreeItem tour = tourBookView.bot().tree().getTreeItem("2015   1").expand() //$NON-NLS-1$
             .getNode("May   1").expand().select().getNode("31").select(); //$NON-NLS-1$ //$NON-NLS-2$
       assertNotNull(tour);
 
@@ -486,9 +487,9 @@ public class Utils {
 
    public static SWTBotTreeItem selectDuplicatedTour(final SWTWorkbenchBot bot) {
 
-      showTourBookView(bot);
+      final SWTBotView tourBookView = showTourBookView(bot);
 
-      final SWTBotTree tree = bot.tree();
+      final SWTBotTree tree = tourBookView.bot().tree();
 
       // Get a tour that can be duplicated
       final SWTBotTreeItem tour = tree
@@ -507,9 +508,9 @@ public class Utils {
 
    public static SWTBotTreeItem selectManualTour(final SWTWorkbenchBot bot) {
 
-      showTourBookView(bot);
+      final SWTBotView tourBookView = showTourBookView(bot);
 
-      final SWTBotTreeItem tour = bot.tree().getTreeItem("2005   1").expand() //$NON-NLS-1$
+      final SWTBotTreeItem tour = tourBookView.bot().tree().getTreeItem("2005   1").expand() //$NON-NLS-1$
             .getNode("Jan   1").expand().select().getNode("1").select(); //$NON-NLS-1$ //$NON-NLS-2$
       assertNotNull(tour);
 

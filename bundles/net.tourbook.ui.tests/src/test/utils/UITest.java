@@ -21,8 +21,6 @@ import net.tourbook.application.TourbookPlugin;
 import org.eclipse.swtbot.eclipse.finder.SWTWorkbenchBot;
 import org.eclipse.swtbot.eclipse.finder.widgets.SWTBotView;
 import org.eclipse.swtbot.swt.finder.utils.SWTBotPreferences;
-import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
-import org.junit.jupiter.api.BeforeEach;
 
 public abstract class UITest {
 
@@ -43,23 +41,4 @@ public abstract class UITest {
 
       SWTBotPreferences.KEYBOARD_LAYOUT = "EN_US"; //$NON-NLS-1$
    }
-
-   @BeforeEach
-   void resetWorkbenchBeforeEachTest() {
-
-      final SWTBotShell activeShell = bot.activeShell();
-
-      if (activeShell != null && activeShell.isOpen() && !activeShell.getText().contains("MyTourbook")) { //$NON-NLS-1$
-         activeShell.close();
-      }
-
-      for (final SWTBotShell shell : bot.shells()) {
-
-         if (shell.isOpen() && shell.getText().contains("MyTourbook")) { //$NON-NLS-1$
-            shell.activate();
-            break;
-         }
-      }
-   }
-
 }
