@@ -1,6 +1,6 @@
 
-#define AppYear         "2026"
-#define AppVersion      "26.12.0"
+#define AppYear         "2027"
+#define AppVersion      "27.1.0"
 
 #define AppSubVersion   ""
 ;#define AppSubVersion   "_BETA_1"
